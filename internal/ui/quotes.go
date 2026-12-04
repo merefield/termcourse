@@ -22,29 +22,38 @@ func normalizeDiscourseQuotes(value string) string {
 	if !strings.Contains(value, "[") || !strings.Contains(strings.ToLower(value), "[/quote]") {
 		return value
 	}
+	// Find delimiters before interpreting Markdown structure. Goldmark can
+	// otherwise attach a closing tag to the final list item or table row.
+	lines := strings.Split(value, "\n")
+	tags := make(map[int]discourseQuoteTag)
+	offset := 0
+	for _, line := range lines {
+		trimmed := strings.TrimLeft(line, " ")
+		if len(line)-len(trimmed) <= 3 {
+			trimmed = strings.TrimRight(trimmed, " \t\r")
+			if strings.EqualFold(trimmed, "[/quote]") {
+				tags[offset] = discourseQuoteTag{close: true}
+			} else if match := discourseQuoteOpen.FindStringSubmatch(trimmed); match != nil {
+				tags[offset] = discourseQuoteTag{author: discourseQuoteAuthor(match[1] + match[2])}
+			}
+		}
+		offset += len(line) + 1
+	}
 	source := []byte(value)
 	doc := markdownParser.Parse(text.NewReader(source))
 	lineStart := func(pos int) int { return bytes.LastIndexByte(source[:pos], '\n') + 1 }
-	tags := make(map[int]discourseQuoteTag)
+	// Use the AST only to exclude literal regions, whose bracketed text
+	// should stay visible even when it resembles a quote delimiter.
 	_ = ast.Walk(doc, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
 		switch n := node.(type) {
-		case *ast.Paragraph:
-			if n.Parent() != doc {
-				return ast.WalkSkipChildren, nil
-			}
+		case *ast.CodeBlock, *ast.FencedCodeBlock, *ast.HTMLBlock:
 			for i := range n.Lines().Len() {
-				line := n.Lines().At(i)
-				value := strings.TrimSpace(string(line.Value(source)))
-				start := lineStart(line.Start)
-				if strings.EqualFold(value, "[/quote]") {
-					tags[start] = discourseQuoteTag{close: true}
-				} else if match := discourseQuoteOpen.FindStringSubmatch(value); match != nil {
-					tags[start] = discourseQuoteTag{author: discourseQuoteAuthor(match[1] + match[2])}
-				}
+				delete(tags, lineStart(n.Lines().At(i).Start))
 			}
+			return ast.WalkSkipChildren, nil
 		case *ast.CodeSpan:
 			for child := n.FirstChild(); child != nil; child = child.NextSibling() {
 				if literal, ok := child.(*ast.Text); ok {
@@ -55,14 +64,13 @@ func normalizeDiscourseQuotes(value string) string {
 		return ast.WalkContinue, nil
 	})
 
-	lines := strings.Split(value, "\n")
 	pairs := make(map[int]discourseQuoteTag)
 	type opener struct {
 		line int
 		tag  discourseQuoteTag
 	}
 	var pending []opener
-	offset := 0
+	offset = 0
 	for i, line := range lines {
 		tag, found := tags[offset]
 		offset += len(line) + 1

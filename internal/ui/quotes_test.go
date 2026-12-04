@@ -60,6 +60,33 @@ func TestDiscourseQuoteMarkupInCodeStaysLiteral(t *testing.T) {
 	}
 }
 
+func TestDiscourseQuoteClosingTagAfterMarkdownBlock(t *testing.T) {
+	for _, block := range []struct {
+		name, source string
+	}{
+		{"numbered list", "1. First item\n2. Second item"},
+		{"table", "| Name | Total |\n| --- | ---: |\n| Ada | 2 |"},
+	} {
+		t.Run(block.name, func(t *testing.T) {
+			source := "[quote=\"sam, post:60, topic:414624\"]\n" + block.source + "\n[/quote]\n\nReply."
+			style := NewStyle(testTheme(), &bytes.Buffer{})
+			lines := markdownLines(source, 40, false, style)
+			plain := stripANSI(strings.Join(lines, "\n"))
+			if !strings.Contains(plain, "┃ sam:") || strings.Contains(plain, "[/quote]") ||
+				!strings.HasSuffix(strings.Join(strings.Fields(plain), " "), "Reply.") ||
+				strings.HasPrefix(strings.TrimSpace(stripANSI(lines[len(lines)-1])), "┃") {
+				t.Fatalf("quote closed in the wrong place: %q", plain)
+			}
+			if block.name == "numbered list" && !strings.Contains(plain, "┃ 1. First item") {
+				t.Fatalf("quoted list lost its numbering: %q", plain)
+			}
+			if block.name == "table" && !strings.Contains(plain, "┃ ─") {
+				t.Fatalf("quoted table lost its header rule: %q", plain)
+			}
+		})
+	}
+}
+
 func TestCookedDiscourseQuoteRetainsAuthorAndBody(t *testing.T) {
 	const cooked = `<aside class="quote no-group" data-username="sam" data-display-name="Sam Example">
 <div class="title">Duplicate attribution</div><blockquote><p>Quoted prose.</p></blockquote>
