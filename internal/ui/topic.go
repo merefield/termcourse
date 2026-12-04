@@ -332,11 +332,7 @@ func (u *UI) postBlock(post discourse.JSON, expanded bool, width int) []string {
 			body = append(body, u.style.Text(u.t("ui.posts.expand_image"), roleListMeta))
 		}
 	}
-	text := stripMarkdownImages(raw)
-	if raw == "" {
-		text = cookedMarkdown(discourse.String(post["cooked"]), u.options.BaseURL)
-	}
-	for _, line := range wrapLines(emojify(text, u.emojiEnabled), bodyWidth, u.linksEnabled) {
+	for _, line := range u.postTextLines(post, bodyWidth) {
 		body = append(body, u.style.Text(line, roleListText))
 	}
 	username := u.style.Text("@"+discourse.String(post["username"]), rolePostUsername)
@@ -349,6 +345,15 @@ func (u *UI) postBlock(post discourse.JSON, expanded bool, width int) []string {
 		body = body[:3]
 	}
 	return append([]string{header}, body...)
+}
+
+func (u *UI) postTextLines(post discourse.JSON, width int) []string {
+	raw := discourse.String(post["raw"])
+	text := stripMarkdownImages(raw)
+	if raw == "" {
+		text = cookedMarkdown(discourse.String(post["cooked"]), u.options.BaseURL)
+	}
+	return markdownLines(emojify(text, u.emojiEnabled), width, u.linksEnabled, u.style)
 }
 
 func (u *UI) progressFooter(current, total, width int) []string {
