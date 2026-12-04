@@ -22,15 +22,19 @@ func cookedMarkdown(cooked, baseURL string) string {
 
 type cookedText struct {
 	strings.Builder
-	space  bool
-	breaks int
+	rich         bool
+	space        bool
+	leadingSpace bool
+	breaks       int
 }
 
 func (c *cookedText) write(value string) {
 	if value == "" {
 		return
 	}
-	if c.Len() != 0 {
+	if c.Len() == 0 {
+		c.leadingSpace = c.space
+	} else {
 		if c.breaks > 0 {
 			c.WriteString(strings.Repeat("\n", c.breaks))
 		} else if c.space {
@@ -72,6 +76,9 @@ func (c *cookedText) render(n *html.Node, base *url.URL) {
 	}
 	breaks := 0
 	if n.Type == html.ElementNode {
+		if c.rich && c.renderFormatting(n, base) {
+			return
+		}
 		switch n.Data {
 		case "head", "script", "style", "template":
 			return
@@ -92,11 +99,15 @@ func (c *cookedText) render(n *html.Node, base *url.URL) {
 			}
 		case "a":
 			if target := cookedLink(n, base); target != "" {
-				var label cookedText
+				label := cookedText{rich: c.rich}
 				label.children(n, base)
 				text := strings.Join(strings.Fields(label.String()), " ")
 				if text == "" {
 					text = cookedLiteral.Replace(target)
+				}
+				if c.rich {
+					c.space = c.space || label.leadingSpace
+					target = strings.ReplaceAll(target, "|", "%7C")
 				}
 				c.write("[" + text + "](<" + target + ">)")
 				c.space = label.space
@@ -110,7 +121,7 @@ func (c *cookedText) render(n *html.Node, base *url.URL) {
 }
 
 func (c *cookedText) quote(node *html.Node, base *url.URL, author string) {
-	var body cookedText
+	body := cookedText{rich: true}
 	body.children(node, base)
 	content := strings.TrimSpace(body.String())
 	if title := quoteTitle(author); title != "" {

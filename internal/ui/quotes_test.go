@@ -99,3 +99,39 @@ func TestCookedDiscourseQuoteRetainsAuthorAndBody(t *testing.T) {
 		t.Fatalf("unexpected cooked quote: %q", plain)
 	}
 }
+
+func TestCookedQuotePreservesFormattingAndTables(t *testing.T) {
+	const cooked = `<aside class="quote" data-username="sam"><blockquote>
+<p><strong>Bold</strong> and <em>italic</em> with <code>a&#96;b</code>.</p>
+<pre><code>first line
+  second line</code></pre>
+<table><thead><tr><th>Name</th><th>Total</th></tr></thead>
+<tbody><tr><td><code>A|B</code></td><td>2</td></tr></tbody></table>
+</blockquote></aside><p>Reply.</p>`
+	u := &UI{style: NewStyle(testTheme(), &bytes.Buffer{})}
+	lines := u.postBlock(discourse.JSON{"username": "reader", "cooked": cooked}, true, 50)[1:]
+	frame := strings.Join(lines, "\n")
+	plain := stripANSI(frame)
+	for _, want := range []string{"┃ Bold and italic with a`b.", "first line", "  second line", "┃ Name ", "┃ ─", "┃ A|B ", "Reply."} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("missing %q in rendered cooked quote: %q", want, plain)
+		}
+	}
+	for text, want := range map[string]uint8{"Bold": uv.AttrBold, "italic": uv.AttrItalic, "a`b": uv.AttrReverse, "A|B": uv.AttrReverse} {
+		found := false
+		for _, row := range backgroundTestLines(frame) {
+			var line strings.Builder
+			for _, cell := range row {
+				if cell.Style.Attrs&want != 0 {
+					line.WriteString(cell.Content)
+				} else {
+					line.WriteByte(' ')
+				}
+			}
+			found = found || strings.Contains(line.String(), text)
+		}
+		if !found {
+			t.Errorf("%q did not retain style %v", text, want)
+		}
+	}
+}
