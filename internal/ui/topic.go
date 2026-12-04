@@ -333,8 +333,8 @@ func (u *UI) postBlock(post discourse.JSON, expanded bool, width int) []string {
 		}
 	}
 	text := stripMarkdownImages(raw)
-	if u.options.Anonymous && raw == "" {
-		text = stripHTML(discourse.String(post["cooked"]))
+	if raw == "" {
+		text = cookedMarkdown(discourse.String(post["cooked"]), u.options.BaseURL)
 	}
 	for _, line := range wrapLines(emojify(text, u.emojiEnabled), bodyWidth, u.linksEnabled) {
 		body = append(body, u.style.Text(line, roleListText))
