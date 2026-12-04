@@ -222,7 +222,7 @@ func parseArgs(argv []string) (cliOptions, error) {
 			result.help = true
 			continue
 		}
-		if arg == "--anonymous" {
+		if arg == "-a" || arg == "--anon" || arg == "--anonymous" {
 			result.anonymous = true
 			continue
 		}
@@ -284,7 +284,7 @@ func printHelp(out io.Writer, locale string) {
 	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage"))
 	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage_themes"))
 	options := [][2]string{
-		{"--anonymous", "cli.help.anonymous"},
+		{"-a, --anon, --anonymous", "cli.help.anonymous"},
 		{"--api-key KEY", "cli.help.api_key"}, {"--api-username USER", "cli.help.api_username"},
 		{"--username USER", "cli.help.username"}, {"--password PASS", "cli.help.password"},
 		{"--theme NAME", "cli.help.theme"}, {"--theme-file PATH", "cli.help.theme_file"},
