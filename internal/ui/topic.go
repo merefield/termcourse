@@ -113,7 +113,7 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 		}
 		all = posts(topic)
 		selected = min(selected, max(len(all)-1, 0))
-		if selected < len(all) {
+		if !u.options.Anonymous && selected < len(all) {
 			postNumber := discourse.Int(all[selected]["post_number"])
 			if postNumber > 0 && u.lastRead[topicID] != postNumber {
 				if u.client.UpdateTopicReadState(topicID, postNumber, 1200) {
@@ -128,7 +128,7 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 			return true, ""
 		}
 		if tab, ok := parsePrimaryTabKey(key); ok {
-			if tab == origin {
+			if tab == origin || !u.primaryAvailable(tab) {
 				continue
 			}
 			u.requestPrimary(tab)
@@ -162,10 +162,16 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 		case "left", "wheelup":
 			scroll[selected] = max(scroll[selected]-3, 0)
 		case "l":
+			if u.options.Anonymous {
+				continue
+			}
 			if selected < len(all) {
 				u.toggleLike(all[selected])
 			}
 		case "r":
+			if u.options.Anonymous {
+				continue
+			}
 			if body := u.compose(u.t("ui.composer.reply_to_topic"), nil, u.categoryLabel(topic), "reply_topic"); body != "" {
 				if created, createErr := u.client.CreatePost(topicID, body, 0); createErr != nil {
 					u.showError(createErr)
@@ -176,6 +182,9 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 				}
 			}
 		case "p":
+			if u.options.Anonymous {
+				continue
+			}
 			if selected < len(all) {
 				post := all[selected]
 				context := u.replyContext(post)
@@ -194,6 +203,9 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 			u.requestPrimary(primarySearch)
 			return false, "navigate"
 		case "n":
+			if u.options.Anonymous {
+				continue
+			}
 			u.requestPrimary(primaryNotifications)
 			return false, "navigate"
 		case "x":
@@ -321,6 +333,9 @@ func (u *UI) postBlock(post discourse.JSON, expanded bool, width int) []string {
 		}
 	}
 	text := stripMarkdownImages(raw)
+	if u.options.Anonymous && raw == "" {
+		text = stripHTML(discourse.String(post["cooked"]))
+	}
 	for _, line := range wrapLines(emojify(text, u.emojiEnabled), bodyWidth, u.linksEnabled) {
 		body = append(body, u.style.Text(line, roleListText))
 	}
@@ -367,6 +382,9 @@ func (u *UI) addProgressRegions(y, current, total, width, height int) {
 }
 
 func (u *UI) toggleLike(post discourse.JSON) {
+	if u.options.Anonymous {
+		return
+	}
 	liked := postLiked(post)
 	var err error
 	if liked {

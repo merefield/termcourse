@@ -304,7 +304,7 @@ func (u *UI) topicListLoop(data discourse.JSON, filter, period string) loopResul
 			return loopResult{kind: "quit"}
 		}
 		if tab, ok := parsePrimaryTabKey(key); ok {
-			if tab != primaryTopics {
+			if tab != primaryTopics && u.primaryAvailable(tab) {
 				u.requestPrimary(tab)
 				return loopResult{kind: "navigate"}
 			}

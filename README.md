@@ -85,6 +85,14 @@ Run Termcourse with the hostname or URL of any Discourse site:
 termcourse meta.discourse.org
 ```
 
+For public forums, explicitly opt into read-only browsing without signing in:
+
+```sh
+termcourse --anonymous meta.discourse.org
+```
+
+Anonymous mode ignores configured login and API credentials (including CLI credentials), supports Latest, Hot, Top, topic reading and search, and disables private messages, personalised topic filters, notifications, posting, likes, read tracking and realtime updates. Access remains subject to the forum's guest permissions. Omit `--anonymous` for the usual login behaviour.
+
 If no credentials are configured, Termcourse prompts for the missing username and password. Password input is hidden. Confirm the installed release at any time with `termcourse --version`.
 
 ### Install with Go
