@@ -3,6 +3,7 @@ zh-Hans:
     usage: "用法: termcourse [选项] <discourse_url>"
     usage_themes: "       termcourse themes [名称] [--theme-file 路径]"
     help:
+      anonymous: "无需登录即可浏览公开话题（只读）"
       api_key: "Discourse API 密钥 (或 DISCOURSE_API_KEY)"
       api_username: "Discourse API 用户名 (或 DISCOURSE_API_USERNAME)"
       username: "Discourse 用户名/邮箱 (或 DISCOURSE_USERNAME)"
@@ -64,6 +65,7 @@ zh-Hans:
       search: "搜索: %{query}"
       notifications: "通知: %{filter}"
       logged_in: "已登录: %{username}"
+      anonymous: "匿名（只读）"
       new_updated: "新增/更新 (%{count})"
       pm_unread: "未读私信 (%{count})"
       read_progress: "阅读进度"

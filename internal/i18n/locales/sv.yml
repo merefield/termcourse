@@ -3,6 +3,7 @@ sv:
     usage: "Användning: termcourse [alternativ] <discourse_url>"
     usage_themes: "       termcourse themes [NAMN] [--theme-file SÖKVÄG]"
     help:
+      anonymous: "Bläddra bland offentliga ämnen utan inloggning (endast läsning)"
       api_key: "Discourse API-nyckel (eller DISCOURSE_API_KEY)"
       api_username: "Discourse API-användarnamn (eller DISCOURSE_API_USERNAME)"
       username: "Discourse användarnamn/e-post (eller DISCOURSE_USERNAME)"
@@ -64,6 +65,7 @@ sv:
       search: "Sök: %{query}"
       notifications: "Aviseringar: %{filter}"
       logged_in: "Inloggad: %{username}"
+      anonymous: "Anonym (endast läsning)"
       new_updated: "Nya/uppdaterade (%{count})"
       pm_unread: "Olästa privata (%{count})"
       read_progress: "Läsförlopp"
