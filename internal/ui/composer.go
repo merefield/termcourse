@@ -301,7 +301,7 @@ func (u *UI) pickCategory() (*int, string) {
 }
 
 func (u *UI) replyContext(post discourse.JSON) []string {
-	body := wrapLines(discourse.String(post["raw"]), max(terminalWidth(u.terminal)-3, 1), u.linksEnabled)
+	body := u.postTextLines(post, max(terminalWidth(u.terminal)-3, 1))
 	if len(body) > 3 {
 		body = body[:3]
 	}

@@ -1,0 +1,74 @@
+package ui
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/merefield/termcourse/internal/discourse"
+)
+
+func TestDiscoursePostQuotesShowAttributionAndKeepBodyFormatting(t *testing.T) {
+	t.Setenv("TERMCOURSE_COLOR_MODE", "truecolor")
+	t.Setenv("TERMCOURSE_IMAGES", "0")
+	style := NewStyle(testTheme(), &bytes.Buffer{})
+	u := &UI{style: style, linksEnabled: true}
+	const target = "https://example.com/source"
+	source := "Before\n[quote=\"Sam, Jr, post:3, topic:19, username:sam\"]\n**Quoted** [link](" + target + ")\n" +
+		"[quote=\"lee, post:2, topic:19\"]\nNested quote\n[/quote]\n[/quote]\nAfter"
+	lines := u.postBlock(discourse.JSON{"username": "reader", "raw": source}, true, 31)[1:]
+	plain := stripANSI(strings.Join(lines, "\n"))
+	for _, want := range []string{"Before", "┃ Sam, Jr:", "┃ Quoted", "┃ ┃ lee:", "Nested quote", "After"} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("missing %q in %q", want, plain)
+		}
+	}
+	if strings.Contains(plain, "[quote") || strings.Contains(plain, "topic:19") {
+		t.Fatalf("displayed Discourse quote markup: %q", plain)
+	}
+	var clickable bool
+	for _, line := range lines {
+		if visibleWidth(line) > 28 {
+			t.Fatalf("quote exceeded the available width: %q", line)
+		}
+		if strings.HasPrefix(stripANSI(line), "┃ Sam") {
+			cells := backgroundTestLines(line)[0]
+			assertBackground(t, cells[0].Style.Bg, style.input.GetBackground())
+			if cells[2].Style.Attrs&uv.AttrBold == 0 {
+				t.Fatal("quote attribution is not bold")
+			}
+		}
+		for col := 0; col < visibleWidth(line); col++ {
+			clickable = clickable || webLinkAt(line, col, 0) == target
+		}
+	}
+	if !clickable {
+		t.Fatal("quote lost its web link")
+	}
+}
+
+func TestDiscourseQuoteMarkupInCodeStaysLiteral(t *testing.T) {
+	for _, source := range []string{
+		"```text\n[quote=\"sam\"]\nExample\n[/quote]\n```",
+		"`begin\n[quote=\"sam\"]\n[/quote]\nend`",
+		"[quote=\"sam\"]\nNo closing tag",
+	} {
+		if got := normalizeDiscourseQuotes(source); got != source {
+			t.Fatalf("rewrote literal quote markup: %q", got)
+		}
+	}
+}
+
+func TestCookedDiscourseQuoteRetainsAuthorAndBody(t *testing.T) {
+	const cooked = `<aside class="quote no-group" data-username="sam" data-display-name="Sam Example">
+<div class="title">Duplicate attribution</div><blockquote><p>Quoted prose.</p></blockquote>
+</aside><p>Reply.</p>`
+	u := &UI{style: NewStyle(testTheme(), &bytes.Buffer{})}
+	lines := u.postBlock(discourse.JSON{"username": "reader", "cooked": cooked}, true, 40)
+	plain := stripANSI(strings.Join(lines[1:], "\n"))
+	if !strings.Contains(plain, "┃ Sam Example:") || !strings.Contains(plain, "┃ Quoted prose.") ||
+		!strings.Contains(plain, "Reply.") || strings.Contains(plain, "Duplicate attribution") {
+		t.Fatalf("unexpected cooked quote: %q", plain)
+	}
+}

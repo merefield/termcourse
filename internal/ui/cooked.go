@@ -80,8 +80,16 @@ func (c *cookedText) render(n *html.Node, base *url.URL) {
 			return
 		case "li", "tr":
 			breaks = 1
-		case "p", "div", "blockquote", "pre", "ul", "ol", "hr", "h1", "h2", "h3", "h4", "h5", "h6":
+		case "p", "div", "pre", "ul", "ol", "hr", "h1", "h2", "h3", "h4", "h5", "h6":
 			breaks = 2
+		case "blockquote":
+			c.quote(n, base, "")
+			return
+		case "aside":
+			if quote, author := cookedQuote(n); quote != nil {
+				c.quote(quote, base, author)
+				return
+			}
 		case "a":
 			if target := cookedLink(n, base); target != "" {
 				var label cookedText
@@ -99,6 +107,46 @@ func (c *cookedText) render(n *html.Node, base *url.URL) {
 	c.breaks = max(c.breaks, breaks)
 	c.children(n, base)
 	c.breaks = max(c.breaks, breaks)
+}
+
+func (c *cookedText) quote(node *html.Node, base *url.URL, author string) {
+	var body cookedText
+	body.children(node, base)
+	content := strings.TrimSpace(body.String())
+	if title := quoteTitle(author); title != "" {
+		content = title + "\n\n" + content
+	}
+	c.breaks = max(c.breaks, 2)
+	c.write("> " + strings.ReplaceAll(content, "\n", "\n> "))
+	c.breaks = 2
+}
+
+func cookedQuote(aside *html.Node) (*html.Node, string) {
+	var class, username, displayName string
+	for _, attr := range aside.Attr {
+		switch attr.Key {
+		case "class":
+			class = attr.Val
+		case "data-username":
+			username = attr.Val
+		case "data-display-name":
+			displayName = attr.Val
+		}
+	}
+	for _, name := range strings.Fields(class) {
+		if name != "quote" {
+			continue
+		}
+		for child := aside.FirstChild; child != nil; child = child.NextSibling {
+			if child.Type == html.ElementNode && child.Data == "blockquote" {
+				if displayName == "" {
+					displayName = username
+				}
+				return child, displayName
+			}
+		}
+	}
+	return nil, ""
 }
 
 func (c *cookedText) children(n *html.Node, base *url.URL) {

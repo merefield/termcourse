@@ -30,6 +30,7 @@ Termcourse is a Go 1.27.4 terminal UI for browsing and posting to Discourse foru
 - Built-in `default`, `slate`, `fairground`, `rust`, and `hacker` themes plus YAML overrides.
 - Truecolor, 256-color, and 16-color output.
 - GFM Markdown rendering (including lists, quotes, code, tasks, and tables), OSC8 links, emoji substitution, and ANSI/grapheme-aware sizing.
+- Discourse quotes with author attribution and a tinted block, including when only the server-rendered post is available.
 - High-quality inline/fullscreen images through Kitty Unicode placements, with colored `chafa` symbols (or `viu`) as the portable fallback and explicit size/quality limits.
 - Incremental screen repainting and resize-responsive layouts, with a versioned branded masthead, wide-terminal logo, rounded titled panels, and themed block gauges.
 - Rate-limit errors show the server-provided retry duration and local deadline when available, and explicitly identify untimed responses.

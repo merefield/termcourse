@@ -31,8 +31,12 @@ type markdownRenderer struct {
 	renderer.Renderer
 }
 
-func renderMarkdown(source []byte, doc ast.Node, width int) (string, error) {
-	cached, ok := markdownRenderers.Load(width)
+func renderMarkdown(source []byte, doc ast.Node, width int, compact bool) (string, error) {
+	key := struct {
+		width   int
+		compact bool
+	}{width, compact}
+	cached, ok := markdownRenderers.Load(key)
 	if !ok {
 		style := styles.NoTTYStyleConfig
 		style.Emph = glamour.StylePrimitive{Italic: new(true)}
@@ -52,13 +56,13 @@ func renderMarkdown(source []byte, doc ast.Node, width int) (string, error) {
 		style.Table.RowSeparator = new("─")
 		style.Table.ColumnSeparator = new("│")
 		style.Table.CenterSeparator = new("┼")
-		if width == 0 {
+		if compact {
 			style.Document.Margin = nil
 		}
 		ansiRenderer := glamour.NewRenderer(glamour.Options{
 			Styles: style, WordWrap: width, PreserveNewLines: true, InlineTableLinks: true,
 		})
-		cached, _ = markdownRenderers.LoadOrStore(width, &markdownRenderer{Renderer: renderer.NewRenderer(
+		cached, _ = markdownRenderers.LoadOrStore(key, &markdownRenderer{Renderer: renderer.NewRenderer(
 			renderer.WithNodeRenderers(util.Prioritized(ansiRenderer, 1000)),
 		)})
 	}
@@ -71,53 +75,90 @@ func renderMarkdown(source []byte, doc ast.Node, width int) (string, error) {
 }
 
 func wrapLines(value string, width int, links bool) []string {
+	return markdownLines(value, width, links, nil)
+}
+
+func markdownLines(value string, width int, links bool, style *Style) []string {
 	if width <= 0 {
 		return []string{""}
 	}
 	// Terminal styling and hyperlinks come from the renderer, never the source.
 	value = stripANSI(value)
+	if style != nil {
+		value = normalizeDiscourseQuotes(value)
+	}
 	source := []byte(expandBareWebURLs(value))
 	doc := markdownParser.Parse(text.NewReader(source))
-	rendered, err := renderMarkdownDocument(source, doc, width)
+	lines, err := renderMarkdownDocument(source, doc, width, links, style, false)
 	if err != nil {
-		rendered = linkify(stripHTML(value), links)
+		return webTextLines(linkify(stripHTML(value), links), width, links)
 	}
-	return webTextLines(rendered, width, links)
+	if len(lines) == 0 {
+		return []string{""}
+	}
+	return lines
 }
 
-func renderMarkdownDocument(source []byte, doc ast.Node, width int) (string, error) {
+func renderMarkdownDocument(source []byte, doc ast.Node, width int, links bool, style *Style, inQuote bool) ([]string, error) {
 	// Parse the whole document so references resolve across table boundaries.
 	// Render consecutive prose blocks together to keep Glamour's spacing.
-	var sections []string
+	var lines []string
+	add := func(section []string) {
+		if len(section) == 0 {
+			return
+		}
+		if len(lines) != 0 {
+			lines = append(lines, "")
+		}
+		lines = append(lines, section...)
+	}
 	prose := ast.NewDocument()
 	flush := func() error {
 		if !prose.HasChildren() {
 			return nil
 		}
-		section, err := renderMarkdown(source, prose, width)
-		sections = append(sections, section)
+		section, err := renderMarkdown(source, prose, width, inQuote)
+		add(webTextLines(section, width, links))
 		prose.RemoveChildren(prose)
 		return err
 	}
 	for block := doc.FirstChild(); block != nil; block = doc.FirstChild() {
 		doc.RemoveChild(doc, block)
-		if grid, ok := block.(*table.Table); ok {
+		switch node := block.(type) {
+		case *table.Table:
 			if err := flush(); err != nil {
-				return "", err
+				return nil, err
 			}
-			section, err := renderMarkdownTable(source, grid, width)
+			section, err := renderMarkdownTable(source, node, width)
 			if err != nil {
-				return "", err
+				return nil, err
 			}
-			sections = append(sections, section)
-		} else {
-			prose.AppendChild(prose, block)
+			add(webTextLines(section, width, links))
+			continue
+		case *ast.Blockquote:
+			if style != nil && width >= 5 {
+				if err := flush(); err != nil {
+					return nil, err
+				}
+				section, err := renderMarkdownDocument(source, node, width-3, links, style, true)
+				if err != nil {
+					return nil, err
+				}
+				border := style.Text("┃", roleSeparator)
+				for i, line := range section {
+					body := style.Text(" "+padLine(line, width-2), roleListText)
+					section[i] = withDefaultBackground(border+body, style.input.GetBackground())
+				}
+				add(section)
+				continue
+			}
 		}
+		prose.AppendChild(prose, block)
 	}
 	if err := flush(); err != nil {
-		return "", err
+		return nil, err
 	}
-	return strings.Join(sections, "\n\n"), nil
+	return lines, nil
 }
 
 func renderMarkdownTable(source []byte, grid *table.Table, width int) (string, error) {
@@ -137,7 +178,7 @@ func renderMarkdownTable(source []byte, grid *table.Table, width int) (string, e
 				cell.RemoveChild(cell, child)
 				inline.AppendChild(inline, child)
 			}
-			value, err := renderMarkdown(source, doc, 0)
+			value, err := renderMarkdown(source, doc, 0, true)
 			if err != nil {
 				return "", err
 			}
