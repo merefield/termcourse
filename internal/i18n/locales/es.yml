@@ -3,6 +3,7 @@ es:
     usage: "Uso: termcourse [opciones] <discourse_url>"
     usage_themes: "     termcourse themes [NOMBRE] [--theme-file RUTA]"
     help:
+      anonymous: "Explorar temas públicos sin iniciar sesión (solo lectura)"
       api_key: "Clave API de Discourse (o DISCOURSE_API_KEY)"
       api_username: "Usuario API de Discourse (o DISCOURSE_API_USERNAME)"
       username: "Usuario/correo de Discourse (o DISCOURSE_USERNAME)"
@@ -64,6 +65,7 @@ es:
       search: "Buscar: %{query}"
       notifications: "Notificaciones: %{filter}"
       logged_in: "Conectado: %{username}"
+      anonymous: "Anónimo (solo lectura)"
       new_updated: "Nuevos/actualizados (%{count})"
       pm_unread: "MP sin leer (%{count})"
       read_progress: "Progreso de lectura"
