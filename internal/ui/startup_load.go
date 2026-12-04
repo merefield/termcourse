@@ -37,16 +37,18 @@ func (u *UI) loadInitialData() (startupData, error) {
 	}
 	go func() {
 		var result startupData
-		result.totals, result.totalsErr = client.NotificationTotals()
-		if cancelled() {
-			return
-		}
-		if result.totalsErr != nil {
-			var err error
-			result.private, err = client.GetURL("/topics/private-messages-unread.json")
-			result.privateOK = err == nil
+		if !u.options.Anonymous {
+			result.totals, result.totalsErr = client.NotificationTotals()
 			if cancelled() {
 				return
+			}
+			if result.totalsErr != nil {
+				var err error
+				result.private, err = client.GetURL("/topics/private-messages-unread.json")
+				result.privateOK = err == nil
+				if cancelled() {
+					return
+				}
 			}
 		}
 		result.topics, result.topicsErr = client.ListTopics("latest", "monthly", username, nil)
@@ -64,7 +66,7 @@ func (u *UI) loadInitialData() (startupData, error) {
 	for {
 		select {
 		case result := <-results:
-			if result.totalsErr == nil {
+			if !u.options.Anonymous && result.totalsErr == nil {
 				u.applyNotificationTotals(result.totals)
 			} else if result.privateOK {
 				u.pmUnread = unreadPrivateTopics(result.private)

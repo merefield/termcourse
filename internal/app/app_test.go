@@ -132,3 +132,27 @@ func TestHelpSupportsEveryLocaleWithoutAuthentication(t *testing.T) {
 		})
 	}
 }
+
+func TestAnonymousFlagIsExplicitAndTakesNoValue(t *testing.T) {
+	for _, argv := range [][]string{
+		{"--anonymous", "meta.discourse.org"},
+		{"meta.discourse.org", "--anonymous"},
+		{"--api-key", "configured", "--anonymous", "meta.discourse.org"},
+	} {
+		options, err := parseArgs(argv)
+		if err != nil || !options.anonymous || options.baseURL != "meta.discourse.org" {
+			t.Fatalf("parseArgs(%q) = %#v, %v", argv, options, err)
+		}
+	}
+	options, err := parseArgs([]string{"meta.discourse.org"})
+	if err != nil || options.anonymous {
+		t.Fatalf("ordinary login changed: %#v, %v", options, err)
+	}
+	if _, err := parseArgs([]string{"--anonymous=false", "meta.discourse.org"}); err == nil {
+		t.Fatal("anonymous flag accepted a value")
+	}
+	var stdout, stderr bytes.Buffer
+	if status := Run([]string{"--help"}, os.Stdin, &stdout, &stderr); status != 0 || !strings.Contains(stdout.String(), "--anonymous") {
+		t.Fatal("anonymous flag missing from help")
+	}
+}

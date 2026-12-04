@@ -231,6 +231,9 @@ func (u *UI) ensureChunks(topicID int, topic discourse.JSON, selected int) (befo
 }
 
 func (u *UI) refreshStatusCounts(force bool) bool {
+	if u.options.Anonymous {
+		return false
+	}
 	now := time.Now()
 	if u.live != nil && u.live.ConsumeResyncRequest() {
 		force = true
