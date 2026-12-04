@@ -132,3 +132,31 @@ func TestHelpSupportsEveryLocaleWithoutAuthentication(t *testing.T) {
 		})
 	}
 }
+
+func TestAnonymousFlagIsExplicitAndTakesNoValue(t *testing.T) {
+	for _, argv := range [][]string{
+		{"--anonymous", "meta.discourse.org"},
+		{"meta.discourse.org", "--anonymous"},
+		{"--anon", "meta.discourse.org"},
+		{"meta.discourse.org", "-a"},
+		{"--api-key", "configured", "--anonymous", "meta.discourse.org"},
+	} {
+		options, err := parseArgs(argv)
+		if err != nil || !options.anonymous || options.baseURL != "meta.discourse.org" {
+			t.Fatalf("parseArgs(%q) = %#v, %v", argv, options, err)
+		}
+	}
+	options, err := parseArgs([]string{"meta.discourse.org"})
+	if err != nil || options.anonymous {
+		t.Fatalf("ordinary login changed: %#v, %v", options, err)
+	}
+	for _, flag := range []string{"-a", "--anon", "--anonymous"} {
+		if _, err := parseArgs([]string{flag + "=false", "meta.discourse.org"}); err == nil {
+			t.Errorf("%s accepted a value", flag)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if status := Run([]string{"--help"}, os.Stdin, &stdout, &stderr); status != 0 || !strings.Contains(stdout.String(), "-a, --anon, --anonymous") {
+		t.Fatal("anonymous flags missing from help")
+	}
+}

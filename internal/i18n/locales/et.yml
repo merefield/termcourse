@@ -3,6 +3,7 @@ et:
     usage: "Kasutus: termcourse [valikud] <discourse_url>"
     usage_themes: "       termcourse themes [NIMI] [--theme-file TEE]"
     help:
+      anonymous: "Sirvi avalikke teemasid sisse logimata (ainult lugemine)"
       api_key: "Discourse’i API võti (või DISCOURSE_API_KEY)"
       api_username: "Discourse’i API kasutajanimi (või DISCOURSE_API_USERNAME)"
       username: "Discourse’i kasutajanimi/e-post (või DISCOURSE_USERNAME)"
@@ -64,6 +65,7 @@ et:
       search: "Otsing: %{query}"
       notifications: "Teavitused: %{filter}"
       logged_in: "Sisse logitud: %{username}"
+      anonymous: "Anonüümne (ainult lugemine)"
       new_updated: "Uued/uuendatud (%{count})"
       pm_unread: "Lugemata privaatsõnumid (%{count})"
       read_progress: "Lugemise edenemine"

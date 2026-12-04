@@ -3,6 +3,7 @@ pt-PT:
     usage: "Uso: termcourse [opções] <discourse_url>"
     usage_themes: "       termcourse themes [NOME] [--theme-file CAMINHO]"
     help:
+      anonymous: "Navegar em tópicos públicos sem iniciar sessão (só de leitura)"
       api_key: "Chave de API do Discourse (ou DISCOURSE_API_KEY)"
       api_username: "Nome de utilizador da API do Discourse (ou DISCOURSE_API_USERNAME)"
       username: "Nome de utilizador/e-mail do Discourse (ou DISCOURSE_USERNAME)"
@@ -64,6 +65,7 @@ pt-PT:
       search: "Pesquisa: %{query}"
       notifications: "Notificações: %{filter}"
       logged_in: "Sessão iniciada: %{username}"
+      anonymous: "Anónimo (só de leitura)"
       new_updated: "Novos/atualizados (%{count})"
       pm_unread: "Privadas não lidas (%{count})"
       read_progress: "Progresso de leitura"

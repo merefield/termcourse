@@ -3,6 +3,7 @@ fi:
     usage: "Käyttö: termcourse [valinnat] <discourse_url>"
     usage_themes: "       termcourse themes [NIMI] [--theme-file POLKU]"
     help:
+      anonymous: "Selaa julkisia aiheita kirjautumatta (vain luku)"
       api_key: "Discourse API-avain (tai DISCOURSE_API_KEY)"
       api_username: "Discourse API-käyttäjänimi (tai DISCOURSE_API_USERNAME)"
       username: "Discourse käyttäjänimi/sähköposti (tai DISCOURSE_USERNAME)"
@@ -64,6 +65,7 @@ fi:
       search: "Haku: %{query}"
       notifications: "Ilmoitukset: %{filter}"
       logged_in: "Kirjautunut: %{username}"
+      anonymous: "Nimetön (vain luku)"
       new_updated: "Uudet/päivitetyt (%{count})"
       pm_unread: "Lukemattomat yksityisviestit (%{count})"
       read_progress: "Lukemisen edistyminen"

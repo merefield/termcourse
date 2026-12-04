@@ -24,6 +24,7 @@ type cliOptions struct {
 	lang, command       string
 	baseURL             string
 	help, version       bool
+	anonymous           bool
 }
 
 func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
@@ -72,6 +73,20 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, i18n.Tr(locale, "cli.errors.missing_url"))
 		printHelp(stderr, locale)
 		return 1
+	}
+	uiOptions := ui.Options{
+		BaseURL: baseURL, Theme: selectedTheme, Themes: catalog.All(), Locale: locale,
+		Version: termcourse.CurrentVersion(), Input: stdin, Output: stdout,
+	}
+	if options.anonymous {
+		client, createErr := discourse.NewClient(baseURL, "", "")
+		if createErr != nil {
+			fmt.Fprintln(stderr, createErr)
+			return 1
+		}
+		client.SetDebug(os.Getenv("TERMCOURSE_HTTP_DEBUG") == "1")
+		uiOptions.Anonymous = true
+		return runUI(client, uiOptions, stderr)
 	}
 	credentials := config.LoadSiteCredentials(baseURL)
 	username := first(options.username, credentials.Username, os.Getenv("DISCOURSE_USERNAME"))
@@ -179,11 +194,15 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 		value := discourse.Int(raw)
 		notificationPosition = &value
 	}
-	application := ui.New(client, ui.Options{
-		BaseURL: baseURL, Username: loggedInUsername, CurrentUserID: discourse.Int(user["id"]),
-		NotificationChannelPosition: notificationPosition, Theme: selectedTheme, Themes: catalog.All(), Locale: locale,
-		Version: termcourse.CurrentVersion(), EnableLiveUpdates: enableLive, Input: stdin, Output: stdout,
-	})
+	uiOptions.Username = loggedInUsername
+	uiOptions.CurrentUserID = discourse.Int(user["id"])
+	uiOptions.NotificationChannelPosition = notificationPosition
+	uiOptions.EnableLiveUpdates = enableLive
+	return runUI(client, uiOptions, stderr)
+}
+
+func runUI(client *discourse.Client, options ui.Options, stderr io.Writer) int {
+	application := ui.New(client, options)
 	if runErr := application.Run(); runErr != nil {
 		fmt.Fprintln(stderr, runErr)
 		return 1
@@ -201,6 +220,10 @@ func parseArgs(argv []string) (cliOptions, error) {
 		arg := argv[index]
 		if arg == "-h" || arg == "--help" {
 			result.help = true
+			continue
+		}
+		if arg == "-a" || arg == "--anon" || arg == "--anonymous" {
+			result.anonymous = true
 			continue
 		}
 		if arg == "--version" {
@@ -261,6 +284,7 @@ func printHelp(out io.Writer, locale string) {
 	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage"))
 	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage_themes"))
 	options := [][2]string{
+		{"-a, --anon, --anonymous", "cli.help.anonymous"},
 		{"--api-key KEY", "cli.help.api_key"}, {"--api-username USER", "cli.help.api_username"},
 		{"--username USER", "cli.help.username"}, {"--password PASS", "cli.help.password"},
 		{"--theme NAME", "cli.help.theme"}, {"--theme-file PATH", "cli.help.theme_file"},

@@ -48,6 +48,7 @@ type Options struct {
 	Locale                      string
 	Version                     string
 	EnableLiveUpdates           bool
+	Anonymous                   bool
 	Input                       *os.File
 	Output                      io.Writer
 }
@@ -134,7 +135,7 @@ func New(client Client, options Options) *UI {
 	terminal.style = result.style
 	result.renderer.SetBackground(result.style.body.GetBackground())
 	terminal.SetMouseEnabled(result.mouseEnabled)
-	if options.EnableLiveUpdates {
+	if options.EnableLiveUpdates && !options.Anonymous {
 		result.live = liveupdates.New(options.BaseURL, client.MessageBusHeaders(), liveupdates.Options{
 			CurrentUserID: options.CurrentUserID, NotificationChannelPosition: options.NotificationChannelPosition,
 			Debug: result.debugLog,
@@ -256,7 +257,7 @@ func (u *UI) Run() error {
 }
 
 func (u *UI) createNewTopic(data discourse.JSON) {
-	if data == nil {
+	if u.options.Anonymous || data == nil {
 		return
 	}
 	_, err := u.client.CreateTopic(discourse.String(data["title"]), discourse.String(data["raw"]), optionalInt(data["category"]))
@@ -285,7 +286,7 @@ func topicListResult(topic discourse.JSON) loopResult {
 
 func (u *UI) topicListLoop(data discourse.JSON, filter, period string) loopResult {
 	selected, loading := 0, false
-	filters := []string{"latest", "unread", "private", "hot", "new", "top"}
+	filters := u.topicFilters()
 	periods := []string{"daily", "weekly", "monthly", "quarterly", "yearly"}
 	for {
 		if u.requestedPrimary != nil {
@@ -303,7 +304,7 @@ func (u *UI) topicListLoop(data discourse.JSON, filter, period string) loopResul
 			return loopResult{kind: "quit"}
 		}
 		if tab, ok := parsePrimaryTabKey(key); ok {
-			if tab != primaryTopics {
+			if tab != primaryTopics && u.primaryAvailable(tab) {
 				u.requestPrimary(tab)
 				return loopResult{kind: "navigate"}
 			}
@@ -357,9 +358,15 @@ func (u *UI) topicListLoop(data discourse.JSON, filter, period string) loopResul
 			u.requestPrimary(primarySearch)
 			return loopResult{kind: "navigate"}
 		case "c":
+			if u.options.Anonymous {
+				continue
+			}
 			u.requestPrimary(primaryCompose)
 			return loopResult{kind: "navigate"}
 		case "n":
+			if u.options.Anonymous {
+				continue
+			}
 			u.requestPrimary(primaryNotifications)
 			return loopResult{kind: "navigate"}
 		case "g":

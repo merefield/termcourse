@@ -48,7 +48,7 @@ func (u *UI) searchLoop(query string) discourse.JSON {
 			return nil
 		}
 		if tab, ok := parsePrimaryTabKey(key); ok {
-			if tab != primarySearch {
+			if tab != primarySearch && u.primaryAvailable(tab) {
 				u.requestPrimary(tab)
 				return nil
 			}
@@ -78,6 +78,9 @@ func (u *UI) searchLoop(query string) discourse.JSON {
 				return results[selected]
 			}
 		case "n":
+			if u.options.Anonymous {
+				continue
+			}
 			u.requestPrimary(primaryNotifications)
 			return nil
 		case "q":
@@ -132,6 +135,9 @@ func (u *UI) searchResultsHeader(query string, width, height int) []string {
 var notificationFilters = []string{"all", "responses", "likes", "mentions", "edits", "links", "messages"}
 
 func (u *UI) notificationsLoop() bool {
+	if u.options.Anonymous {
+		return false
+	}
 	data, err := u.client.Notifications(0, 60, "")
 	if err != nil {
 		u.showError(err)

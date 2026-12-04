@@ -121,7 +121,23 @@ func fitFooterGuidance(value string, width int) string {
 	return ""
 }
 
+func (u *UI) availableControls(value string) string {
+	if !u.options.Anonymous {
+		return value
+	}
+	var available []string
+	for _, segment := range strings.Split(value, " | ") {
+		switch controlKey(segment) {
+		case "l", "r", "p", "c", "n":
+			continue
+		}
+		available = append(available, segment)
+	}
+	return strings.Join(available, " | ")
+}
+
 func (u *UI) controlsFooter(value string, width, y int, guidance ...string) string {
+	value = u.availableControls(value)
 	themeControl := u.t("ui.controls.theme")
 	if strings.TrimSpace(value) == "" {
 		value = themeControl

@@ -3,6 +3,7 @@ da:
     usage: "Brug: termcourse [indstillinger] <discourse_url>"
     usage_themes: "       termcourse themes [NAVN] [--theme-file STI]"
     help:
+      anonymous: "Gennemse offentlige emner uden login (skrivebeskyttet)"
       api_key: "Discourse API-nøgle (eller DISCOURSE_API_KEY)"
       api_username: "Discourse API-brugernavn (eller DISCOURSE_API_USERNAME)"
       username: "Discourse brugernavn/e-mail (eller DISCOURSE_USERNAME)"
@@ -64,6 +65,7 @@ da:
       search: "Søgning: %{query}"
       notifications: "Notifikationer: %{filter}"
       logged_in: "Logget ind: %{username}"
+      anonymous: "Anonym (skrivebeskyttet)"
       new_updated: "Nye/opdaterede (%{count})"
       pm_unread: "Ulæste private (%{count})"
       read_progress: "Læsefremdrift"
