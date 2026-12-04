@@ -10,6 +10,7 @@ Termcourse is a Go 1.27.4 terminal UI for browsing and posting to Discourse foru
 ## Features
 
 - Browse Latest, Unread, Private Messages, Hot, New, and Top topic lists.
+- Browse and search public forums without signing in with [anonymous mode](#browse-without-signing-in).
 - Cycle Top periods: daily, weekly, monthly, quarterly, and yearly.
 - Rounded, paginated compact/category/stats topic-list layouts, including PM-specific users/replies columns.
 - Read complete topics with lazy post-stream loading, scrolling, read-state updates, and a progress footer.
@@ -25,7 +26,7 @@ Termcourse is a Go 1.27.4 terminal UI for browsing and posting to Discourse foru
 - API-key fallback for sites where browser login is unsuitable.
 - MessageBus list/topic updates, notification and PM badges, resume positions, and watchdog recovery for cookie sessions.
 - Inline multiline composer with cursor movement, line breaks, character validation, submit/cancel controls.
-- Built-in English, French, German, and Spanish UI translations.
+- Built-in UI translations in 17 languages.
 - Built-in `default`, `slate`, `fairground`, `rust`, and `hacker` themes plus YAML overrides.
 - Truecolor, 256-color, and 16-color output.
 - GFM Markdown rendering (including lists, quotes, code, tasks, and tables), OSC8 links, emoji substitution, and ANSI/grapheme-aware sizing.
@@ -85,15 +86,19 @@ Run Termcourse with the hostname or URL of any Discourse site:
 termcourse meta.discourse.org
 ```
 
-For public forums, explicitly opt into read-only browsing without signing in:
+If no credentials are configured, Termcourse prompts for the missing username and password. Password input is hidden. Confirm the installed release at any time with `termcourse --version`.
+
+### Browse without signing in
+
+Use `-a`, `--anon`, or `--anonymous` before or after the hostname to start a read-only session:
 
 ```sh
-termcourse --anonymous meta.discourse.org
+termcourse -a meta.discourse.org
 ```
 
-`--anon` and `-a` are aliases for `--anonymous`. Anonymous mode ignores configured login and API credentials (including CLI credentials), supports Latest, Hot, Top, topic reading and search, and disables private messages, personalised topic filters, notifications, posting, likes, read tracking and realtime updates. Access remains subject to the forum's guest permissions. Omit these flags for the usual login behaviour.
+Anonymous mode skips sign-in and ignores saved credentials, environment credentials, and credentials supplied on the command line. You can browse Latest, Hot, and Top, read public topics, and search. The forum's guest permissions determine which content is available.
 
-If no credentials are configured, Termcourse prompts for the missing username and password. Password input is hidden. Confirm the installed release at any time with `termcourse --version`.
+Run Termcourse without these flags to sign in for posting, likes, private messages, notifications, personalised topic lists, read tracking, and realtime updates.
 
 ### Install with Go
 
@@ -284,7 +289,7 @@ Use `TERMCOURSE_IMAGE_PROTOCOL=kitty` to force Kitty or `TERMCOURSE_IMAGE_PROTOC
 Global navigation:
 
 - `t` cycles through the built-in and configured themes; the footer button is also available while typing.
-- `Tab` and `Shift+Tab` move between the four first-row destinations.
+- `Tab` and `Shift+Tab` cycle through the available first-row destinations. In anonymous mode these are Topics and Search.
 - Click the Termcourse logo to return to Topics → Latest.
 - Click a primary or contextual folder tab to select it.
 - Click a responsive footer button or use its displayed keyboard shortcut.
