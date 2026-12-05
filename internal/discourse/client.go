@@ -284,9 +284,37 @@ func (c *Client) CurrentUser() (JSON, error) {
 	return data, err
 }
 
+// AuthErrorSummary deliberately excludes error messages, URLs, headers and bodies.
+func AuthErrorSummary(err error) string {
+	var httpErr *HTTPError
+	var dnsErr *net.DNSError
+	var netErr net.Error
+	var urlErr *url.Error
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	switch {
+	case errors.As(err, &httpErr):
+		return fmt.Sprintf("HTTP %d", httpErr.Status)
+	case errors.As(err, &dnsErr):
+		return "DNS lookup failed"
+	case errors.As(err, &netErr) && netErr.Timeout():
+		return "request timed out"
+	case errors.As(err, &syntaxErr), errors.As(err, &typeErr):
+		return "invalid JSON response"
+	case errors.As(err, &urlErr), errors.As(err, &netErr):
+		return "network or request error"
+	case errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, io.EOF):
+		return "unexpected end of response"
+	default:
+		return "unexpected error"
+	}
+}
+
 func (c *Client) Login(username, password, otp string, otpMethod int) (JSON, error) {
 	c.log("login_start")
-	_, _ = c.EnsureCSRF()
+	if _, err := c.EnsureCSRF(); err != nil {
+		c.log("http_auth_csrf_failed error=%s", AuthErrorSummary(err))
+	}
 	payload := JSON{"login": username, "password": password}
 	if otp != "" {
 		payload["second_factor_token"] = otp
@@ -296,7 +324,7 @@ func (c *Client) Login(username, password, otp string, otpMethod int) (JSON, err
 	var httpErr *HTTPError
 	if errors.As(err, &httpErr) {
 		var parsed JSON
-		if json.Unmarshal(httpErr.Body, &parsed) != nil {
+		if json.Unmarshal(httpErr.Body, &parsed) != nil || parsed == nil {
 			parsed = JSON{"error": string(httpErr.Body)}
 		}
 		parsed["__http_status"] = httpErr.Status
@@ -321,10 +349,17 @@ func (c *Client) EnsureCSRF() (string, error) {
 			c.mu.Unlock()
 			return token, nil
 		}
+		c.log("http_auth_csrf_json missing token")
+	} else {
+		c.log("http_auth_csrf_json error=%s", AuthErrorSummary(err))
 	}
 	body, getErr := c.getBytes("/", 2<<20, 0)
 	if getErr != nil {
-		return "", err
+		c.log("http_auth_csrf_html error=%s", AuthErrorSummary(getErr))
+		if err != nil {
+			return "", err
+		}
+		return "", getErr
 	}
 	marker := `name="csrf-token" content="`
 	if start := bytes.Index(body, []byte(marker)); start >= 0 {
@@ -337,6 +372,7 @@ func (c *Client) EnsureCSRF() (string, error) {
 			return token, nil
 		}
 	}
+	c.log("http_auth_csrf_html missing token")
 	return "", errors.New("CSRF token missing")
 }
 
