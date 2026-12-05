@@ -106,6 +106,62 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 	var current discourse.JSON
 	loggedInUsername := ""
 	enableLive := false
+	var authDiagnostics []string
+	record := func(stage, detail string) {
+		authDiagnostics = append(authDiagnostics, stage+": "+detail)
+	}
+	recordError := func(stage string, err error) {
+		if err != nil {
+			record(stage, discourse.AuthErrorSummary(err))
+		}
+	}
+	recordResponse := func(stage string, login discourse.JSON) {
+		if status := discourse.Int(login["__http_status"]); status >= 300 && status <= 599 {
+			record(stage, fmt.Sprintf("HTTP %d", status))
+		} else if login["error"] != nil || login["errors"] != nil {
+			record(stage, "server returned an error response")
+		}
+	}
+	tryLogin := func(stage, mfaStage, currentStage string) {
+		candidate, createErr := discourse.NewClient(baseURL, "", "")
+		if createErr != nil {
+			recordError(stage+" client", createErr)
+			return
+		}
+		candidate.SetDebug(debug)
+		login, loginErr := candidate.Login(username, password, "", 1)
+		if loginErr != nil {
+			recordError(stage, loginErr)
+			return
+		}
+		loginStage := stage
+		if mfaRequired(login) {
+			loginStage = mfaStage
+			methodID := chooseMFAMethod(login, stdin, stdout, locale)
+			label := "cli.auth.two_factor"
+			if methodID == 2 {
+				label = "cli.auth.backup_code"
+			}
+			code := prompt(stdin, stdout, i18n.Tr(locale, label), false)
+			login, loginErr = candidate.Login(username, password, code, methodID)
+			if loginErr != nil {
+				recordError(loginStage, loginErr)
+				return
+			}
+		}
+		recordResponse(loginStage, login)
+		currentData, currentErr := candidate.CurrentUser()
+		if currentErr != nil {
+			recordError(currentStage, currentErr)
+			return
+		}
+		loggedInUsername = nestedUsername(currentData, login)
+		if loggedInUsername != "" {
+			client, current, enableLive = candidate, currentData, true
+		} else {
+			record(stage, "no authenticated username returned")
+		}
+	}
 	order := []string{"login", "api"}
 	if credentials.Auth == "login" || credentials.Auth == "api" {
 		order = []string{credentials.Auth}
@@ -116,46 +172,24 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 			if username == "" || password == "" {
 				continue
 			}
-			candidate, createErr := discourse.NewClient(baseURL, "", "")
-			if createErr != nil {
-				continue
-			}
-			candidate.SetDebug(debug)
-			login, loginErr := candidate.Login(username, password, "", 1)
-			if loginErr != nil {
-				continue
-			}
-			if mfaRequired(login) {
-				methodID := chooseMFAMethod(login, stdin, stdout, locale)
-				label := "cli.auth.two_factor"
-				if methodID == 2 {
-					label = "cli.auth.backup_code"
-				}
-				code := prompt(stdin, stdout, i18n.Tr(locale, label), false)
-				login, loginErr = candidate.Login(username, password, code, methodID)
-				if loginErr != nil {
-					continue
-				}
-			}
-			currentData, currentErr := candidate.CurrentUser()
-			if currentErr != nil {
-				continue
-			}
-			loggedInUsername = nestedUsername(currentData, login)
-			if loggedInUsername != "" {
-				client, current, enableLive = candidate, currentData, true
-			}
+			tryLogin("login", "second-factor login", "login current-user check")
 		case "api":
 			if apiKey == "" || apiUsername == "" {
 				continue
 			}
 			candidate, createErr := discourse.NewClient(baseURL, apiKey, apiUsername)
 			if createErr != nil {
+				recordError("API client", createErr)
 				continue
 			}
 			candidate.SetDebug(debug)
 			currentData, currentErr := candidate.CurrentUser()
-			if currentErr != nil || discourse.Map(currentData["current_user"]) == nil {
+			if currentErr != nil {
+				recordError("API current-user check", currentErr)
+				continue
+			}
+			if discourse.Map(currentData["current_user"]) == nil {
+				record("API current-user check", "no current user returned")
 				continue
 			}
 			client, current, loggedInUsername = candidate, currentData, apiUsername
@@ -168,14 +202,7 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 	if client == nil && !haveLoginPair && !haveAPIPair && credentials.Auth != "api" {
 		username, password = promptMissingLogin(stdin, stdout, locale, username, password)
 		if username != "" && password != "" {
-			candidate, _ := discourse.NewClient(baseURL, "", "")
-			candidate.SetDebug(debug)
-			login, _ := candidate.Login(username, password, "", 1)
-			currentData, _ := candidate.CurrentUser()
-			loggedInUsername = nestedUsername(currentData, login)
-			if loggedInUsername != "" {
-				client, current, enableLive = candidate, currentData, true
-			}
+			tryLogin("interactive login", "interactive second-factor login", "interactive current-user check")
 		}
 	}
 	if client == nil {
@@ -185,6 +212,9 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.auth.login"))
 		} else {
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.errors.login_failed"))
+		}
+		for _, diagnostic := range authDiagnostics {
+			fmt.Fprintln(stderr, diagnostic)
 		}
 		return 1
 	}
