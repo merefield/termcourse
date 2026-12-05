@@ -122,6 +122,46 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 			record(stage, "server returned an error response")
 		}
 	}
+	tryLogin := func(stage, mfaStage, currentStage string) {
+		candidate, createErr := discourse.NewClient(baseURL, "", "")
+		if createErr != nil {
+			recordError(stage+" client", createErr)
+			return
+		}
+		candidate.SetDebug(debug)
+		login, loginErr := candidate.Login(username, password, "", 1)
+		if loginErr != nil {
+			recordError(stage, loginErr)
+			return
+		}
+		loginStage := stage
+		if mfaRequired(login) {
+			loginStage = mfaStage
+			methodID := chooseMFAMethod(login, stdin, stdout, locale)
+			label := "cli.auth.two_factor"
+			if methodID == 2 {
+				label = "cli.auth.backup_code"
+			}
+			code := prompt(stdin, stdout, i18n.Tr(locale, label), false)
+			login, loginErr = candidate.Login(username, password, code, methodID)
+			if loginErr != nil {
+				recordError(loginStage, loginErr)
+				return
+			}
+		}
+		recordResponse(loginStage, login)
+		currentData, currentErr := candidate.CurrentUser()
+		if currentErr != nil {
+			recordError(currentStage, currentErr)
+			return
+		}
+		loggedInUsername = nestedUsername(currentData, login)
+		if loggedInUsername != "" {
+			client, current, enableLive = candidate, currentData, true
+		} else {
+			record(stage, "no authenticated username returned")
+		}
+	}
 	order := []string{"login", "api"}
 	if credentials.Auth == "login" || credentials.Auth == "api" {
 		order = []string{credentials.Auth}
@@ -132,44 +172,7 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 			if username == "" || password == "" {
 				continue
 			}
-			candidate, createErr := discourse.NewClient(baseURL, "", "")
-			if createErr != nil {
-				recordError("login client", createErr)
-				continue
-			}
-			candidate.SetDebug(debug)
-			login, loginErr := candidate.Login(username, password, "", 1)
-			if loginErr != nil {
-				recordError("login", loginErr)
-				continue
-			}
-			loginStage := "login"
-			if mfaRequired(login) {
-				loginStage = "second-factor login"
-				methodID := chooseMFAMethod(login, stdin, stdout, locale)
-				label := "cli.auth.two_factor"
-				if methodID == 2 {
-					label = "cli.auth.backup_code"
-				}
-				code := prompt(stdin, stdout, i18n.Tr(locale, label), false)
-				login, loginErr = candidate.Login(username, password, code, methodID)
-				if loginErr != nil {
-					recordError(loginStage, loginErr)
-					continue
-				}
-			}
-			recordResponse(loginStage, login)
-			currentData, currentErr := candidate.CurrentUser()
-			if currentErr != nil {
-				recordError("login current-user check", currentErr)
-				continue
-			}
-			loggedInUsername = nestedUsername(currentData, login)
-			if loggedInUsername != "" {
-				client, current, enableLive = candidate, currentData, true
-			} else {
-				record("login", "no authenticated username returned")
-			}
+			tryLogin("login", "second-factor login", "login current-user check")
 		case "api":
 			if apiKey == "" || apiUsername == "" {
 				continue
@@ -199,23 +202,7 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 	if client == nil && !haveLoginPair && !haveAPIPair && credentials.Auth != "api" {
 		username, password = promptMissingLogin(stdin, stdout, locale, username, password)
 		if username != "" && password != "" {
-			candidate, createErr := discourse.NewClient(baseURL, "", "")
-			if createErr != nil {
-				recordError("interactive login client", createErr)
-			} else {
-				candidate.SetDebug(debug)
-				login, loginErr := candidate.Login(username, password, "", 1)
-				recordError("interactive login", loginErr)
-				recordResponse("interactive login", login)
-				currentData, currentErr := candidate.CurrentUser()
-				recordError("interactive current-user check", currentErr)
-				loggedInUsername = nestedUsername(currentData, login)
-				if loggedInUsername != "" {
-					client, current, enableLive = candidate, currentData, true
-				} else {
-					record("interactive login", "no authenticated username returned")
-				}
-			}
+			tryLogin("interactive login", "interactive second-factor login", "interactive current-user check")
 		}
 	}
 	if client == nil {
