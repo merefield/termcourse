@@ -625,11 +625,12 @@ func placeSixelInPane(encoded []byte, pane paneLayout, cellSize image.Point) (st
 		width > pane.width*cellSize.X || height > pane.height*cellSize.Y/6*6 {
 		return "", paneLayout{}, false
 	}
-	pixelHeight := (height + 5) / 6 * 6
+	// Reserve the full final band for placement and use the raster height for clicks.
+	paddedHeight := (height + 5) / 6 * 6
 	col := pane.x + (pane.width*cellSize.X-width)/2/cellSize.X
-	row := pane.y + (pane.height*cellSize.Y-pixelHeight)/2/cellSize.Y
+	row := pane.y + (pane.height*cellSize.Y-paddedHeight)/2/cellSize.Y
 	bounds := paneLayout{x: col, y: row, width: (width + cellSize.X - 1) / cellSize.X,
-		height: (pixelHeight + cellSize.Y - 1) / cellSize.Y}
+		height: (height + cellSize.Y - 1) / cellSize.Y}
 	// Reset DEC Sixel display mode so the image starts at the cursor.
 	return xansi.SaveCursor + xansi.ResetMode(xansi.DECMode(80)) +
 		xansi.CursorPosition(col+1, row+1) + dcs + string(frame) + st + xansi.RestoreCursor, bounds, true

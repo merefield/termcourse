@@ -84,6 +84,7 @@ func TestSixelPlacementStaysInsidePane(t *testing.T) {
 	}{
 		{"portrait", 180, 378, "\x1b[8;32H", [4]int{31, 7, 18, 19}},
 		{"landscape", 760, 90, "\x1b[15;3H", [4]int{2, 14, 76, 5}},
+		{"partial band below raster", 30, 20, "\x1b[16;39H", [4]int{38, 15, 3, 1}},
 		{"fills pane", 760, 378, "\x1b[8;3H", [4]int{2, 7, 76, 19}},
 		{"too wide", 761, 300, "", [4]int{}},
 		{"last band would clip border", 300, 380, "", [4]int{}},
@@ -142,12 +143,18 @@ func TestTopicImageMouseControls(t *testing.T) {
 	click := func(x, y int) string {
 		return u.mouseKey(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	}
+	move := func(x, y int) string {
+		return u.mouseKey(tea.MouseMotionMsg{X: x, Y: y})
+	}
 	checkPreview := func(scroll int) {
 		t.Helper()
 		u.renderTopic(topic, all, 0, scroll, false, primaryTopics)
 		for _, region := range u.mouseRegions {
 			if region.key != keyExpandImage {
 				continue
+			}
+			if got := move(region.x0, region.y0); got != keyTick {
+				t.Errorf("moving over the preview returned %q, want %q", got, keyTick)
 			}
 			if region.x1-region.x0 != 8 || click(region.x0, region.y0) != keyExpandImage ||
 				click(region.x1, region.y0) != rowKey(0) {
@@ -167,6 +174,12 @@ func TestTopicImageMouseControls(t *testing.T) {
 	screen, pane := u.mainPane(header, 80, 28, 1)
 	u.drawFullscreenImage(screen, pane, kittyPlaceholderLines(1, 8, 4), 80, 28, "fullscreen-image-kitty")
 	x := pane.x + (pane.width-8)/2
+	if got := move(x, pane.y); got != keyTick {
+		t.Errorf("moving over the fullscreen image returned %q, want %q", got, keyTick)
+	}
+	if got := move(x-1, pane.y); got != keyTick {
+		t.Errorf("moving off the fullscreen image returned %q, want %q", got, keyTick)
+	}
 	if !u.leaveImageForKey(click(x, pane.y)) || u.leaveImageForKey(click(x-1, pane.y)) ||
 		u.leaveImageForKey(click(x, pane.y+4)) {
 		t.Fatal("only clicks on the fullscreen image should return to the post")
