@@ -255,7 +255,7 @@ Translations are embedded in the binary, so no language pack or download is need
 
 ### Image rendering
 
-Click a post image preview (or press `x`) to expand it. Click the fullscreen image (or press `x` or Escape) to return to the same post.
+Click a post image preview (or press `x`) to expand it. Click anywhere in the fullscreen image box (or press `x` or Escape) to return to the same post.
 
 With `TERMCOURSE_IMAGE_PROTOCOL=auto`, Termcourse probes for Kitty graphics support and uses Unicode virtual placements when available in truecolor mode. This gives inline thumbnails that remain part of the terminal cell layout, plus resize-responsive fullscreen images. Kitty commands are passed through tmux and GNU Screen automatically.
 

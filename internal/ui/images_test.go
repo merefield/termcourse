@@ -98,20 +98,19 @@ func TestSixelPlacementStaysInsidePane(t *testing.T) {
 		name          string
 		width, height int
 		cursor        string
-		bounds        [4]int
 	}{
-		{"portrait", 180, 378, "\x1b[8;32H", [4]int{31, 7, 18, 19}},
-		{"landscape", 760, 90, "\x1b[15;3H", [4]int{2, 14, 76, 5}},
-		{"partial band below raster", 30, 20, "\x1b[16;39H", [4]int{38, 15, 3, 1}},
-		{"fills pane", 760, 378, "\x1b[8;3H", [4]int{2, 7, 76, 19}},
-		{"too wide", 761, 300, "", [4]int{}},
-		{"last band would clip border", 300, 380, "", [4]int{}},
+		{"portrait", 180, 378, "\x1b[8;32H"},
+		{"landscape", 760, 90, "\x1b[15;3H"},
+		{"partial band below raster", 30, 20, "\x1b[16;39H"},
+		{"fills pane", 760, 378, "\x1b[8;3H"},
+		{"too wide", 761, 300, ""},
+		{"last band would clip border", 300, 380, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			frame := fmt.Sprintf("\x1bP0;0;0q\"1;1;%d;%d#0!10~\x1b\\", tc.width, tc.height)
 			// An encoder may emit extra cursor controls or animation frames.
 			encoded := "\x1b[?25l" + frame + "\x1b[?25h" + frame
-			sequence, bounds, ok := placeSixelInPane([]byte(encoded), pane, cellSize)
+			sequence, ok := placeSixelInPane([]byte(encoded), pane, cellSize)
 			if tc.cursor == "" {
 				if ok {
 					t.Fatalf("accepted out-of-bounds Sixel raster: %q", sequence)
@@ -121,9 +120,6 @@ func TestSixelPlacementStaysInsidePane(t *testing.T) {
 			if !ok || !strings.Contains(sequence, tc.cursor+frame) ||
 				strings.Count(sequence, frame) != 1 || strings.Contains(sequence, "\x1b[?25h") {
 				t.Fatalf("want one Sixel frame at %q, got %q", tc.cursor, sequence)
-			}
-			if got := [4]int{bounds.x, bounds.y, bounds.width, bounds.height}; got != tc.bounds {
-				t.Fatalf("click bounds = %v, want %v", got, tc.bounds)
 			}
 		})
 	}
@@ -190,7 +186,7 @@ func TestTopicImageMouseControls(t *testing.T) {
 
 	header := u.imageScreenHeader(80, 28)
 	screen, pane := u.mainPane(header, 80, 28, 1)
-	u.drawFullscreenImage(screen, pane, kittyPlaceholderLines(1, 8, 4), 80, 28, "fullscreen-image-kitty")
+	u.drawFullscreenImageFrame(screen, pane, kittyPlaceholderLines(1, 8, 4), 80, 28, "fullscreen-image-kitty", false)
 	x := pane.x + (pane.width-8)/2
 	if got := move(x, pane.y); got != keyTick {
 		t.Errorf("moving over the fullscreen image returned %q, want %q", got, keyTick)
@@ -198,9 +194,22 @@ func TestTopicImageMouseControls(t *testing.T) {
 	if got := move(x-1, pane.y); got != keyTick {
 		t.Errorf("moving off the fullscreen image returned %q, want %q", got, keyTick)
 	}
-	if !u.leaveImageForKey(click(x, pane.y)) || u.leaveImageForKey(click(x-1, pane.y)) ||
-		u.leaveImageForKey(click(x, pane.y+4)) {
-		t.Fatal("only clicks on the fullscreen image should return to the post")
+	bottom := pane.outerY + pane.outerHeight - 1
+	for _, point := range []image.Point{
+		image.Pt(x, pane.y),
+		image.Pt(x-1, pane.y),
+		image.Pt(x, pane.y+4),
+		image.Pt(0, pane.outerY),
+		image.Pt(pane.outerWidth-1, bottom),
+	} {
+		if key := click(point.X, point.Y); key != keyCloseImage || !u.leaveImageForKey(key) {
+			t.Errorf("click inside fullscreen image box at %v returned %q", point, key)
+		}
+	}
+	for _, y := range []int{pane.outerY - 1, bottom + 1} {
+		if key := click(x, y); key == keyCloseImage {
+			t.Errorf("click outside fullscreen image box at (%d, %d) closed the image", x, y)
+		}
 	}
 	checkPreview(2)
 }
