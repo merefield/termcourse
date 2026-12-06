@@ -208,7 +208,7 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 			}
 			u.requestPrimary(primaryNotifications)
 			return false, "navigate"
-		case "x":
+		case "x", keyExpandImage:
 			if selected < len(all) {
 				urls := extractImageURLs(discourse.String(all[selected]["raw"]), u.options.BaseURL)
 				if len(urls) > 0 {
@@ -250,10 +250,14 @@ func (u *UI) renderTopic(topic discourse.JSON, all []discourse.JSON, selected, s
 	progress := u.progressFooter(current, total, width)
 	footerRows := len(progress) + 1
 	screen, pane := u.mainPane(header, width, height, footerRows)
-	body, postIndexes := u.postListLines(all, selected, scroll, pane.height, max(pane.width, 1))
+	body, postIndexes, imageWidths := u.postListLines(all, selected, scroll, pane.height, max(pane.width, 1))
 	u.drawMainPane(screen, pane, body)
 	for index := 0; index < pane.height && index < len(body); index++ {
-		if index < len(postIndexes) && postIndexes[index] >= 0 {
+		// Image regions precede the overlapping post-selection region.
+		if imageWidths[index] > 0 {
+			u.addMouseRegion(pane.x, pane.y+index, imageWidths[index], 1, keyExpandImage)
+		}
+		if postIndexes[index] >= 0 {
 			u.addMouseRegion(pane.x, pane.y+index, pane.width, 1, rowKey(postIndexes[index]))
 		}
 	}
@@ -265,11 +269,11 @@ func (u *UI) renderTopic(topic discourse.JSON, all []discourse.JSON, selected, s
 	u.renderer.Render(screen, width, height, "topic-"+formatCount(topic["id"]), -1, -1, force)
 }
 
-func (u *UI) postListLines(all []discourse.JSON, selected, scroll, available, width int) ([]string, []int) {
+func (u *UI) postListLines(all []discourse.JSON, selected, scroll, available, width int) ([]string, []int, []int) {
 	if len(all) == 0 {
-		return []string{u.t("ui.empty.posts")}, []int{-1}
+		return []string{u.t("ui.empty.posts")}, []int{-1}, []int{0}
 	}
-	selectedBlock := u.postBlock(all[selected], true, width)
+	selectedBlock, previewLines := u.postBlockWithPreview(all[selected], true, width)
 	maxSelected := min(max(int(float64(available)*0.6), 6), len(selectedBlock))
 	maxScroll := max(len(selectedBlock)-maxSelected, 0)
 	scroll = min(max(scroll, 0), maxScroll)
@@ -308,26 +312,43 @@ func (u *UI) postListLines(all []discourse.JSON, selected, scroll, available, wi
 		}
 	}
 	var out []string
-	var postIndexes []int
+	var postIndexes, imageWidths []int
 	for index, item := range blocks {
 		out = append(out, item.lines...)
-		for range item.lines {
+		for row, line := range item.lines {
 			postIndexes = append(postIndexes, item.index)
+			imageWidth := 0
+			// The post header and Image label precede the preview. Scroll
+			// indicators replace the edge rows, so those cells are not images.
+			if item.index == selected && row+scroll >= 2 && row+scroll <= previewLines &&
+				!(row == 0 && scroll > 0) &&
+				!(row == len(item.lines)-1 && scroll < maxScroll) {
+				imageWidth = min(visibleWidth(line), width)
+			}
+			imageWidths = append(imageWidths, imageWidth)
 		}
 		if index != len(blocks)-1 {
 			out = append(out, u.style.Text(strings.Repeat("─", width), roleSeparator))
 			postIndexes = append(postIndexes, -1)
+			imageWidths = append(imageWidths, 0)
 		}
 	}
-	return out, postIndexes
+	return out, postIndexes, imageWidths
 }
 
 func (u *UI) postBlock(post discourse.JSON, expanded bool, width int) []string {
+	lines, _ := u.postBlockWithPreview(post, expanded, width)
+	return lines
+}
+
+func (u *UI) postBlockWithPreview(post discourse.JSON, expanded bool, width int) ([]string, int) {
 	bodyWidth := max(width-3, 1)
 	raw := discourse.String(post["raw"])
 	var body []string
+	previewLines := 0
 	if expanded {
 		body = u.imagePreview(raw, bodyWidth)
+		previewLines = len(body)
 		if len(body) > 0 {
 			body = append(body, u.style.Text(u.t("ui.posts.expand_image"), roleListMeta))
 		}
@@ -339,12 +360,12 @@ func (u *UI) postBlock(post discourse.JSON, expanded bool, width int) []string {
 	header := headerLine(username, u.likeIndicator(post), width)
 	if expanded {
 		header = u.style.Selected(header)
-		return append([]string{header}, body...)
+		return append([]string{header}, body...), previewLines
 	}
 	if len(body) > 3 {
 		body = body[:3]
 	}
-	return append([]string{header}, body...)
+	return append([]string{header}, body...), previewLines
 }
 
 func (u *UI) postTextLines(post discourse.JSON, width int) []string {

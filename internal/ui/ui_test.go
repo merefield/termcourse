@@ -602,7 +602,7 @@ func TestPostRenderingRetainsMouseSelectionGeometry(t *testing.T) {
 		{"username": "two", "raw": "Second\n\nwith detail"},
 		{"username": "three", "raw": "Third"},
 	}
-	lines, indexes := u.postListLines(posts, 1, 0, 18, 52)
+	lines, indexes, _ := u.postListLines(posts, 1, 0, 18, 52)
 	if len(lines) != len(indexes) {
 		t.Fatalf("post lines=%d, hit indexes=%d", len(lines), len(indexes))
 	}
