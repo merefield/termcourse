@@ -517,6 +517,7 @@ func (u *UI) evictKittyImage() {
 
 func (u *UI) fullscreenImage(imageURL string) {
 	u.renderImageLoading()
+	defer u.terminal.finishImageLoading()
 renderLoop:
 	for {
 		width, height := u.terminal.Size()
@@ -544,15 +545,16 @@ renderLoop:
 		header := u.imageScreenHeader(width, height)
 		screen, pane := u.mainPane(header, width, height, 1)
 		rendered, err := u.renderImage(imageURL, backend, max(pane.width, 1), max(pane.height, 1), false)
+		if err == nil && len(rendered) == 0 {
+			err = fmt.Errorf("image renderer returned no output")
+		}
 		if err != nil {
+			u.terminal.finishImageLoading()
 			u.showError(err)
 			return
 		}
-		if len(rendered) == 0 {
-			u.showError(fmt.Errorf("image renderer returned no output"))
-			return
-		}
 		u.drawFullscreenImageFrame(screen, pane, rendered, width, height, "fullscreen-image", false)
+		u.terminal.finishImageLoading()
 		for {
 			key, err := u.readKey(u.tick)
 			if err != nil || u.leaveImageForKey(key) {
@@ -599,6 +601,7 @@ func (u *UI) drawFullscreenSixel(imageURL string, width, height int) bool {
 		u.imageDebug("Fullscreen Sixel frame sync failed: %v", err)
 		return false
 	}
+	u.terminal.finishImageLoading()
 	return true
 }
 
@@ -646,6 +649,7 @@ func (u *UI) fullscreenKittyImage(imageURL string) bool {
 			return false
 		}
 		u.drawFullscreenImageFrame(screen, pane, rendered, width, height, "fullscreen-image-kitty", false)
+		u.terminal.finishImageLoading()
 		for {
 			key, readErr := u.readKey(u.tick)
 			if readErr != nil || u.leaveImageForKey(key) {

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"image"
 	"io"
 	"os"
 	"strconv"
@@ -225,16 +226,17 @@ type terminalCancelQueryMsg struct {
 }
 
 type terminalModel struct {
-	startup       startupState
-	imageLoading  *imageLoadingMsg
-	style         *Style
-	width, height int
-	state         *terminalState
-	content       string
-	cursor        *tea.Cursor
-	progress      *tea.ProgressBar
-	queries       []terminalQueryMsg
-	revision      bool
+	startup         startupState
+	imageLoading    *imageLoadingMsg
+	loadingImageBox image.Rectangle
+	style           *Style
+	width, height   int
+	state           *terminalState
+	content         string
+	cursor          *tea.Cursor
+	progress        *tea.ProgressBar
+	queries         []terminalQueryMsg
+	revision        bool
 }
 
 func (m terminalModel) Init() tea.Cmd { return tea.RequestWindowSize }
@@ -257,6 +259,10 @@ func (m terminalModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteMsg:
 		m.enqueue(msg)
 	case tea.MouseMsg:
+		if click, ok := msg.(tea.MouseClickMsg); ok && click.Button == tea.MouseLeft &&
+			image.Pt(click.X, click.Y).In(m.loadingImageBox) {
+			return m, nil
+		}
 		if cmd, handled := m.webLinkClick(msg); handled {
 			return m, cmd
 		}
@@ -267,9 +273,13 @@ func (m terminalModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case *imageLoadingMsg:
 		m.imageLoading = msg
+		m.loadingImageBox = msg.box
 		m.content = msg.frames[0]
 		m.cursor, m.progress = nil, nil
 		return m, msg.tick(1)
+	case imageLoadingDoneMsg:
+		m.imageLoading = nil
+		m.loadingImageBox = image.Rectangle{}
 	case imageLoadingTick:
 		if m.imageLoading == msg.loading {
 			m.content = msg.loading.frames[msg.frame]

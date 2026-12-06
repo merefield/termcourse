@@ -43,6 +43,32 @@ func TestFullscreenImageLoadingStopsWhenImageIsDrawn(t *testing.T) {
 	}
 }
 
+func TestFullscreenImageIgnoresBoxClicksUntilReady(t *testing.T) {
+	state := &terminalState{inputs: make(chan terminalInput, 4)}
+	model, _ := (terminalModel{state: state}).Update(&imageLoadingMsg{
+		frames: []string{"Loading..."},
+		box:    image.Rect(0, 3, 80, 27),
+	})
+	boxClick := tea.MouseClickMsg{X: 0, Y: 3, Button: tea.MouseLeft}
+	tabClick := tea.MouseClickMsg{X: 2, Y: 2, Button: tea.MouseLeft}
+	model, _ = model.Update(boxClick)
+	model, _ = model.Update(tabClick)
+	// Sixel draws the empty managed frame before sending the image overlay.
+	model, _ = model.Update(terminalRenderMsg{content: "image frame"})
+	model, _ = model.Update(boxClick)
+	model, _ = model.Update(imageLoadingDoneMsg{})
+	model, _ = model.Update(boxClick)
+	if got := len(state.inputs); got != 2 {
+		t.Fatalf("queued %d clicks, want the tab click and the ready image box click", got)
+	}
+	if got := (<-state.inputs).msg; got != tabClick {
+		t.Fatalf("first queued click = %v, want %v", got, tabClick)
+	}
+	if got := (<-state.inputs).msg; got != boxClick {
+		t.Fatalf("second queued click = %v, want %v", got, boxClick)
+	}
+}
+
 func TestSixelOverlayFollowsManagedFrame(t *testing.T) {
 	output := make(terminalWrites, 16)
 	terminal := NewTerminal(nil, output)

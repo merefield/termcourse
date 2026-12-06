@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image"
 	"strings"
 	"time"
 
@@ -8,7 +9,12 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-type imageLoadingMsg struct{ frames []string }
+type imageLoadingMsg struct {
+	frames []string
+	box    image.Rectangle
+}
+
+type imageLoadingDoneMsg struct{}
 
 type imageLoadingTick struct {
 	loading *imageLoadingMsg
@@ -34,7 +40,10 @@ func (u *UI) renderImageLoading() {
 	label := u.t("ui.status.loading")
 	row := pane.height / 2
 	lines := make([]string, row+1)
-	loading := &imageLoadingMsg{frames: make([]string, len(spinner.Line.Frames))}
+	loading := &imageLoadingMsg{
+		frames: make([]string, len(spinner.Line.Frames)),
+		box:    image.Rect(0, pane.outerY, pane.outerWidth, pane.outerY+pane.outerHeight),
+	}
 	for i, glyph := range spinner.Line.Frames {
 		text := truncateVisible(glyph+" "+label, pane.width)
 		padding := (pane.width - visibleWidth(text)) / 2
@@ -44,4 +53,10 @@ func (u *UI) renderImageLoading() {
 	}
 	// Bubble Tea advances these frames while the UI loads the image.
 	u.terminal.program.Send(loading)
+}
+
+func (t *Terminal) finishImageLoading() {
+	if t.program != nil {
+		t.program.Send(imageLoadingDoneMsg{})
+	}
 }
