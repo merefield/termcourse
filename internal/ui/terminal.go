@@ -226,6 +226,7 @@ type terminalCancelQueryMsg struct {
 
 type terminalModel struct {
 	startup       startupState
+	imageLoading  *imageLoadingMsg
 	style         *Style
 	width, height int
 	state         *terminalState
@@ -264,7 +265,18 @@ func (m terminalModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.enqueue(msg)
 		}
+	case *imageLoadingMsg:
+		m.imageLoading = msg
+		m.content = msg.frames[0]
+		m.cursor, m.progress = nil, nil
+		return m, msg.tick(1)
+	case imageLoadingTick:
+		if m.imageLoading == msg.loading {
+			m.content = msg.loading.frames[msg.frame]
+			return m, msg.loading.tick(msg.frame + 1)
+		}
 	case terminalRenderMsg:
+		m.imageLoading = nil
 		m.content = msg.content
 		m.progress = msg.progress
 		if msg.cursorX >= 0 && msg.cursorY >= 0 {

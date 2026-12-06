@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"image/color"
+	"image/png"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,6 +15,7 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/ansi/kitty"
+	"github.com/merefield/termcourse/internal/discourse"
 )
 
 type terminalWrites chan string
@@ -20,6 +23,24 @@ type terminalWrites chan string
 func (w terminalWrites) Write(p []byte) (int, error) {
 	w <- string(p)
 	return len(p), nil
+}
+
+func TestFullscreenImageLoadingStopsWhenImageIsDrawn(t *testing.T) {
+	loading := &imageLoadingMsg{frames: []string{"| Loading...", "/ Loading..."}}
+	model, cmd := (terminalModel{state: &terminalState{}}).Update(loading)
+	if got := model.View().Content; got != loading.frames[0] || cmd == nil {
+		t.Fatalf("initial loading view = %q, want %q and a tick", got, loading.frames[0])
+	}
+	tick := imageLoadingTick{loading: loading, frame: 1}
+	model, cmd = model.Update(tick)
+	if got := model.View().Content; got != loading.frames[1] || cmd == nil {
+		t.Fatalf("animated loading view = %q, want %q and another tick", got, loading.frames[1])
+	}
+	model, _ = model.Update(terminalRenderMsg{content: "fullscreen image"})
+	model, cmd = model.Update(tick)
+	if got := model.View().Content; got != "fullscreen image" || cmd != nil {
+		t.Fatalf("view after a stale loading tick = %q, want the image and no tick", got)
+	}
 }
 
 func TestSixelOverlayFollowsManagedFrame(t *testing.T) {
@@ -77,18 +98,20 @@ func TestSixelPlacementStaysInsidePane(t *testing.T) {
 		name          string
 		width, height int
 		cursor        string
+		bounds        [4]int
 	}{
-		{"portrait", 180, 378, "\x1b[8;32H"},
-		{"landscape", 760, 90, "\x1b[15;3H"},
-		{"fills pane", 760, 378, "\x1b[8;3H"},
-		{"too wide", 761, 300, ""},
-		{"last band would clip border", 300, 380, ""},
+		{"portrait", 180, 378, "\x1b[8;32H", [4]int{31, 7, 18, 19}},
+		{"landscape", 760, 90, "\x1b[15;3H", [4]int{2, 14, 76, 5}},
+		{"partial band below raster", 30, 20, "\x1b[16;39H", [4]int{38, 15, 3, 1}},
+		{"fills pane", 760, 378, "\x1b[8;3H", [4]int{2, 7, 76, 19}},
+		{"too wide", 761, 300, "", [4]int{}},
+		{"last band would clip border", 300, 380, "", [4]int{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			frame := fmt.Sprintf("\x1bP0;0;0q\"1;1;%d;%d#0!10~\x1b\\", tc.width, tc.height)
 			// An encoder may emit extra cursor controls or animation frames.
 			encoded := "\x1b[?25l" + frame + "\x1b[?25h" + frame
-			sequence, ok := placeSixelInPane([]byte(encoded), pane, cellSize)
+			sequence, bounds, ok := placeSixelInPane([]byte(encoded), pane, cellSize)
 			if tc.cursor == "" {
 				if ok {
 					t.Fatalf("accepted out-of-bounds Sixel raster: %q", sequence)
@@ -99,8 +122,87 @@ func TestSixelPlacementStaysInsidePane(t *testing.T) {
 				strings.Count(sequence, frame) != 1 || strings.Contains(sequence, "\x1b[?25h") {
 				t.Fatalf("want one Sixel frame at %q, got %q", tc.cursor, sequence)
 			}
+			if got := [4]int{bounds.x, bounds.y, bounds.width, bounds.height}; got != tc.bounds {
+				t.Fatalf("click bounds = %v, want %v", got, tc.bounds)
+			}
 		})
 	}
+}
+
+func TestTopicImageMouseControls(t *testing.T) {
+	t.Setenv("TERMCOURSE_IMAGES", "1")
+	t.Setenv("TERMCOURSE_IMAGE_PROTOCOL", "kitty")
+	t.Setenv("TERMCOURSE_COLOR_MODE", "truecolor")
+	t.Setenv("TERMCOURSE_IMAGE_COLUMNS", "12")
+	t.Setenv("TERMCOURSE_IMAGE_LINES", "4")
+
+	const imageURL = "https://forum.example/image.png"
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 16, 16))); err != nil {
+		t.Fatal(err)
+	}
+	terminal := NewTerminal(nil, &bytes.Buffer{})
+	terminal.state.width.Store(80)
+	terminal.state.height.Store(28)
+	// The cached Kitty preview requires no image request or terminal query.
+	terminal.program = tea.NewProgram(terminalModel{state: terminal.state})
+	u := &UI{
+		terminal: terminal, renderer: NewScreenRenderer(nil),
+		style: NewStyle(testTheme(), &bytes.Buffer{}), locale: "en", mouseEnabled: true,
+		cellSizeChecked: true, cellWidthPixels: 8, cellHeightPixels: 16,
+		kittyImages: map[string]*kittyInlineImage{imageURL: {
+			id: 1, body: encoded.Bytes(), columns: 8, rows: 4,
+			placeholders: kittyPlaceholderLines(1, 8, 4),
+		}},
+	}
+	post := discourse.JSON{"username": "reader", "raw": "![image](" + imageURL + ")\n\n" + strings.Repeat("paragraph\n\n", 14)}
+	topic := discourse.JSON{"id": 1, "title": "Images"}
+	all := []discourse.JSON{post}
+	click := func(x, y int) string {
+		return u.mouseKey(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	}
+	move := func(x, y int) string {
+		return u.mouseKey(tea.MouseMotionMsg{X: x, Y: y})
+	}
+	checkPreview := func(scroll int) {
+		t.Helper()
+		u.renderTopic(topic, all, 0, scroll, false, primaryTopics)
+		for _, region := range u.mouseRegions {
+			if region.key != keyExpandImage {
+				continue
+			}
+			if got := move(region.x0, region.y0); got != keyTick {
+				t.Errorf("moving over the preview returned %q, want %q", got, keyTick)
+			}
+			if region.x1-region.x0 != 8 || click(region.x0, region.y0) != keyExpandImage ||
+				click(region.x1, region.y0) != rowKey(0) {
+				t.Fatalf("preview does not match its drawn bounds: %+v", region)
+			}
+			if scroll > 0 && click(region.x0, region.y0-1) != rowKey(0) {
+				t.Fatal("scroll hint should select the post, not open the preview")
+			}
+			return
+		}
+		t.Fatal("no clickable image preview")
+	}
+	checkPreview(0)
+	checkPreview(2)
+
+	header := u.imageScreenHeader(80, 28)
+	screen, pane := u.mainPane(header, 80, 28, 1)
+	u.drawFullscreenImage(screen, pane, kittyPlaceholderLines(1, 8, 4), 80, 28, "fullscreen-image-kitty")
+	x := pane.x + (pane.width-8)/2
+	if got := move(x, pane.y); got != keyTick {
+		t.Errorf("moving over the fullscreen image returned %q, want %q", got, keyTick)
+	}
+	if got := move(x-1, pane.y); got != keyTick {
+		t.Errorf("moving off the fullscreen image returned %q, want %q", got, keyTick)
+	}
+	if !u.leaveImageForKey(click(x, pane.y)) || u.leaveImageForKey(click(x-1, pane.y)) ||
+		u.leaveImageForKey(click(x, pane.y+4)) {
+		t.Fatal("only clicks on the fullscreen image should return to the post")
+	}
+	checkPreview(2)
 }
 
 func TestKittyPlacementSelectionSurvivesExpansionAndResize(t *testing.T) {

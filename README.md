@@ -255,6 +255,8 @@ Translations are embedded in the binary, so no language pack or download is need
 
 ### Image rendering
 
+Click a post image preview (or press `x`) to expand it. Click the fullscreen image (or press `x` or Escape) to return to the same post.
+
 With `TERMCOURSE_IMAGE_PROTOCOL=auto`, Termcourse probes for Kitty graphics support and uses Unicode virtual placements when available in truecolor mode. This gives inline thumbnails that remain part of the terminal cell layout, plus resize-responsive fullscreen images. Kitty commands are passed through tmux and GNU Screen automatically.
 
 When Kitty is unavailable, Termcourse uses `chafa` for colored symbol rendering and can use Sixel for fullscreen output on compatible terminals. If `chafa` is not installed, `viu` is the secondary fallback. These programs are optional external tools and must be available on `PATH`; image-free operation needs no external image-rendering tool.
