@@ -25,6 +25,24 @@ func (w terminalWrites) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+func TestFullscreenImageLoadingStopsWhenImageIsDrawn(t *testing.T) {
+	loading := &imageLoadingMsg{frames: []string{"| Loading...", "/ Loading..."}}
+	model, cmd := (terminalModel{state: &terminalState{}}).Update(loading)
+	if got := model.View().Content; got != loading.frames[0] || cmd == nil {
+		t.Fatalf("initial loading view = %q, want %q and a tick", got, loading.frames[0])
+	}
+	tick := imageLoadingTick{loading: loading, frame: 1}
+	model, cmd = model.Update(tick)
+	if got := model.View().Content; got != loading.frames[1] || cmd == nil {
+		t.Fatalf("animated loading view = %q, want %q and another tick", got, loading.frames[1])
+	}
+	model, _ = model.Update(terminalRenderMsg{content: "fullscreen image"})
+	model, cmd = model.Update(tick)
+	if got := model.View().Content; got != "fullscreen image" || cmd != nil {
+		t.Fatalf("view after a stale loading tick = %q, want the image and no tick", got)
+	}
+}
+
 func TestSixelOverlayFollowsManagedFrame(t *testing.T) {
 	output := make(terminalWrites, 16)
 	terminal := NewTerminal(nil, output)

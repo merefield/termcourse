@@ -516,6 +516,7 @@ func (u *UI) evictKittyImage() {
 }
 
 func (u *UI) fullscreenImage(imageURL string) {
+	u.renderImageLoading()
 renderLoop:
 	for {
 		width, height := u.terminal.Size()
