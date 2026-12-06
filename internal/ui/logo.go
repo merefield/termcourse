@@ -30,8 +30,7 @@ func (u *UI) addLogoMouseRegions(title []string, width int) {
 	}
 }
 
-// Home is distinct from selecting the Topics tab: it also resets the filter
-// and exits topics/images opened from Topics itself.
+// The logo opens the Latest topic list regardless of the current filter.
 func (u *UI) mouseInputKey(msg tea.MouseMsg) string {
 	key := u.mouseKey(msg)
 	if key == keyLogoHome {
