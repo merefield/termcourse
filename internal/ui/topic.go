@@ -128,7 +128,7 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 			return true, ""
 		}
 		if tab, ok := parsePrimaryTabKey(key); ok {
-			if tab == origin || !u.primaryAvailable(tab) {
+			if !u.primaryAvailable(tab) || (tab == origin && tab != primaryTopics) {
 				continue
 			}
 			u.requestPrimary(tab)

@@ -690,7 +690,7 @@ func (u *UI) leaveImageForKey(key string) bool {
 		return true
 	}
 	if tab, ok := parsePrimaryTabKey(key); ok {
-		if tab == u.activePrimary {
+		if tab == u.activePrimary && tab != primaryTopics {
 			return false
 		}
 		u.requestPrimary(tab)

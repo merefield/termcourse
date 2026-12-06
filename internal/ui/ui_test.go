@@ -395,6 +395,48 @@ func TestNavigationTabsRenderAndHitTestFromSameGeometry(t *testing.T) {
 	}
 }
 
+func TestTopicsTabReturnsToListFromTopicAndImage(t *testing.T) {
+	for _, view := range []string{"topic", "image"} {
+		t.Run(view, func(t *testing.T) {
+			u := newLogoTestUI()
+			post := discourse.JSON{"id": 101, "post_number": 1, "username": "member", "raw": "Post"}
+			topic := discourse.JSON{"id": 42, "title": "Topic", "post_stream": discourse.JSON{
+				"stream": []any{101}, "posts": []any{post},
+			}}
+			u.topicCache[42] = topic
+			u.lastRead[42] = 1
+			if view == "topic" {
+				u.renderTopic(topic, []discourse.JSON{post}, 0, 0, false, primaryTopics)
+			} else {
+				u.imageScreenHeader(88, 24)
+			}
+			clicked := false
+			for _, region := range u.mouseRegions {
+				if region.key == primaryTabKey(primaryTopics) {
+					u.terminal.state.inputs <- terminalInput{msg: tea.MouseClickMsg{X: region.x0, Y: region.y0, Button: tea.MouseLeft}}
+					clicked = true
+					break
+				}
+			}
+			if !clicked {
+				t.Fatal("no Topics tab to click")
+			}
+			if view == "topic" {
+				u.terminal.state.inputs <- terminalInput{msg: tea.KeyPressMsg{Code: tea.KeyEscape}}
+				if quit, result := u.topicLoop(42, 1, ""); quit || result != "navigate" {
+					t.Fatalf("Topics click returned quit=%v, result=%q", quit, result)
+				}
+			} else if key, err := u.readKey(time.Second); err != nil || !u.leaveImageForKey(key) {
+				t.Fatalf("Topics click did not exit fullscreen image: key=%q, err=%v", key, err)
+			}
+			active, filter, period := u.takeRequestedNavigation(primarySearch, "top", "yearly")
+			if active != primaryTopics || filter != "top" || period != "yearly" {
+				t.Fatalf("navigation = %v/%s/%s, want Topics/top/yearly", active, filter, period)
+			}
+		})
+	}
+}
+
 func TestWideMastheadKeepsPaddingBeforePersistentRails(t *testing.T) {
 	t.Setenv("TERMCOURSE_COLOR_MODE", "truecolor")
 	u := &UI{
