@@ -298,7 +298,7 @@ Global navigation:
 - Click a responsive footer button or use its displayed keyboard shortcut.
 - Click a post or row to select it; click a selected list row again to open it.
 - Web links always show their destination address, including named Markdown links and links in tables. On a local Mac, left-click a link to open it in the default browser without selecting its post. Other platforms and SSH sessions use the terminal’s hyperlink gesture (usually Cmd-click or Ctrl-click). `TERMCOURSE_LINKS=0` disables clickable links while keeping addresses visible.
-- The mouse wheel moves through lists and scrolls the expanded post body.
+- The mouse wheel moves through lists.
 - Hold the terminal's mouse-bypass modifier (commonly Shift) for text selection, or set `TERMCOURSE_MOUSE=0`.
 - Navigation is visibly locked while editing topic titles and post bodies so an accidental click cannot discard a draft; the transient search query remains navigable.
 
@@ -311,7 +311,7 @@ Topic list:
 
 Topic view:
 
-- Up/Down selects posts; Left/Right scrolls the expanded post.
+- Use Up/Down or the mouse wheel to move between posts. Use Left/Right to scroll the expanded post.
 - Click the read-progress track to jump to the corresponding position in the complete topic.
 - `l` toggles like; `r` replies to the topic; `p` replies to the post.
 - `s` searches; `n` opens notifications; `x` opens an image.

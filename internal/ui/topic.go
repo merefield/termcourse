@@ -153,13 +153,13 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 		switch key {
 		case keyTick:
 			continue
-		case "up":
+		case "up", "wheelup":
 			selected = max(selected-1, 0)
-		case "down":
+		case "down", "wheeldown":
 			selected = min(selected+1, max(len(all)-1, 0))
-		case "right", "wheeldown":
+		case "right":
 			scroll[selected] += 3
-		case "left", "wheelup":
+		case "left":
 			scroll[selected] = max(scroll[selected]-3, 0)
 		case "l":
 			if u.options.Anonymous {

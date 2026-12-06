@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -434,6 +435,43 @@ func TestTopicsTabReturnsToListFromTopicAndImage(t *testing.T) {
 				t.Fatalf("navigation = %v/%s/%s, want Topics/top/yearly", active, filter, period)
 			}
 		})
+	}
+}
+
+type topicReadRecorder struct {
+	Client
+	postNumbers []int
+}
+
+func (c *topicReadRecorder) UpdateTopicReadState(_, postNumber, _ int) bool {
+	c.postNumbers = append(c.postNumbers, postNumber)
+	return true
+}
+
+func TestTopicWheelMovesOnePostLikeUpAndDown(t *testing.T) {
+	u := newLogoTestUI()
+	client := &topicReadRecorder{}
+	u.client = client
+	u.topicCache[42] = discourse.JSON{"id": 42, "title": "Topic", "post_stream": discourse.JSON{
+		"posts": []any{
+			discourse.JSON{"id": 101, "post_number": 1, "username": "member"},
+			discourse.JSON{"id": 102, "post_number": 2, "username": "member"},
+			discourse.JSON{"id": 103, "post_number": 3, "username": "member"},
+		},
+	}}
+	wheelUp := tea.MouseWheelMsg{Button: tea.MouseWheelUp}
+	wheelDown := tea.MouseWheelMsg{Button: tea.MouseWheelDown}
+	for _, input := range []tea.Msg{
+		wheelUp, wheelDown, wheelDown, wheelDown, wheelUp,
+		tea.KeyPressMsg{Code: tea.KeyUp},
+		tea.KeyPressMsg{Code: tea.KeyDown},
+		tea.KeyPressMsg{Code: tea.KeyEscape},
+	} {
+		u.terminal.state.inputs <- terminalInput{msg: input}
+	}
+	u.topicLoop(42, 1, "")
+	if want := []int{1, 2, 3, 2, 1, 2}; !slices.Equal(client.postNumbers, want) {
+		t.Fatalf("selected posts = %v, want %v", client.postNumbers, want)
 	}
 }
 
