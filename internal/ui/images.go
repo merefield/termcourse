@@ -28,7 +28,9 @@ import (
 )
 
 const (
-	kittyProbeID = 0x5443
+	keyExpandImage = "__expand-image"
+	keyCloseImage  = "__close-image"
+	kittyProbeID   = 0x5443
 	// Keep one virtual placement per image so thumbnail and expanded geometry
 	// replace each other instead of leaving ambiguous implicit placements.
 	kittyPlacementID = 1
@@ -582,7 +584,7 @@ func (u *UI) drawFullscreenSixel(imageURL string, width, height int) bool {
 		u.imageDebug("Fullscreen Sixel encoding failed: %v", err)
 		return false
 	}
-	sequence, ok := placeSixelInPane(payload, pane, cellSize)
+	sequence, bounds, ok := placeSixelInPane(payload, pane, cellSize)
 	if !ok {
 		u.imageDebug("Fullscreen Sixel raster did not fit the pane")
 		return false
@@ -597,37 +599,40 @@ func (u *UI) drawFullscreenSixel(imageURL string, width, height int) bool {
 		u.imageDebug("Fullscreen Sixel frame sync failed: %v", err)
 		return false
 	}
+	u.addMouseRegion(bounds.x, bounds.y, bounds.width, bounds.height, keyCloseImage)
 	return true
 }
 
-func placeSixelInPane(encoded []byte, pane paneLayout, cellSize image.Point) (string, bool) {
+func placeSixelInPane(encoded []byte, pane paneLayout, cellSize image.Point) (string, paneLayout, bool) {
 	const dcs, st = "\x1bP", "\x1b\\"
 	// Keep just the image. Encoders can add cursor controls or multiple frames
 	// that would escape the position set by the application.
 	_, afterDCS, found := bytes.Cut(encoded, []byte(dcs))
 	if !found {
-		return "", false
+		return "", paneLayout{}, false
 	}
 	frame, _, found := bytes.Cut(afterDCS, []byte(st))
 	if !found {
-		return "", false
+		return "", paneLayout{}, false
 	}
 	_, rasterData, found := bytes.Cut(frame, []byte("q"))
 	if !found {
-		return "", false
+		return "", paneLayout{}, false
 	}
 	var width, height int
 	_, err := fmt.Fscanf(bytes.NewReader(rasterData), "\"1;1;%d;%d", &width, &height)
 	if err != nil || width <= 0 || height <= 0 ||
 		width > pane.width*cellSize.X || height > pane.height*cellSize.Y/6*6 {
-		return "", false
+		return "", paneLayout{}, false
 	}
 	pixelHeight := (height + 5) / 6 * 6
 	col := pane.x + (pane.width*cellSize.X-width)/2/cellSize.X
 	row := pane.y + (pane.height*cellSize.Y-pixelHeight)/2/cellSize.Y
+	bounds := paneLayout{x: col, y: row, width: (width + cellSize.X - 1) / cellSize.X,
+		height: (pixelHeight + cellSize.Y - 1) / cellSize.Y}
 	// Reset DEC Sixel display mode so the image starts at the cursor.
 	return xansi.SaveCursor + xansi.ResetMode(xansi.DECMode(80)) +
-		xansi.CursorPosition(col+1, row+1) + dcs + string(frame) + st + xansi.RestoreCursor, true
+		xansi.CursorPosition(col+1, row+1) + dcs + string(frame) + st + xansi.RestoreCursor, bounds, true
 }
 
 func (u *UI) fullscreenKittyImage(imageURL string) bool {
@@ -662,8 +667,10 @@ func (u *UI) fullscreenKittyImage(imageURL string) bool {
 func (u *UI) drawFullscreenImage(screen []string, pane paneLayout, rendered []string, width, height int, viewKey string) {
 	lines := make([]string, pane.height)
 	for index := 0; index < len(rendered) && index < len(lines); index++ {
-		padding := max((pane.width-visibleWidth(rendered[index]))/2, 0)
+		imageWidth := min(visibleWidth(rendered[index]), pane.width)
+		padding := max((pane.width-imageWidth)/2, 0)
 		lines[index] = strings.Repeat(" ", padding) + rendered[index]
+		u.addMouseRegion(pane.x+padding, pane.y+index, imageWidth, 1, keyCloseImage)
 	}
 	u.drawMainPane(screen, pane, lines)
 	u.placeControlsFooter(screen, u.t("ui.controls.fullscreen_image"), width)
@@ -687,7 +694,7 @@ func (u *UI) leaveImageForKey(key string) bool {
 		u.requestPrimary(tab)
 		return true
 	}
-	return key == "x" || key == "esc"
+	return key == "x" || key == "esc" || key == keyCloseImage
 }
 
 func (u *UI) detectSixel() bool {
