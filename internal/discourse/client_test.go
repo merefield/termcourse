@@ -63,6 +63,9 @@ func TestLoginCSRFAndCookieHeaders(t *testing.T) {
 			if r.Header.Get("X-CSRF-Token") != "token" {
 				t.Errorf("missing CSRF header")
 			}
+			if cookie, err := r.Cookie("_forum_session"); err != nil || cookie.Value != "abc" {
+				t.Error("missing matching session cookie on login")
+			}
 			_, _ = io.WriteString(w, `{"user":{"username":"robert"}}`)
 		}
 	}))
