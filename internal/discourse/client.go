@@ -331,11 +331,11 @@ func authFailureKind(err *HTTPError, parsed JSON) string {
 	if json.Unmarshal(err.Body, &messages) == nil && len(messages) == 1 && messages[0] == "BAD CSRF" {
 		return "bad_csrf"
 	}
-	if authContentType(err.Header) == "html" || strings.HasPrefix(http.DetectContentType(err.Body), "text/html") {
-		return "html"
-	}
 	if parsed["error_type"] == "invalid_access" {
 		return "invalid_access"
+	}
+	if authContentType(err.Header) == "html" || strings.HasPrefix(http.DetectContentType(err.Body), "text/html") {
+		return "html"
 	}
 	if json.Valid(err.Body) {
 		return "json"

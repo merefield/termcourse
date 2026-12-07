@@ -161,6 +161,7 @@ func TestLoginForbiddenClassificationAndRedaction(t *testing.T) {
 		{"CSRF", `["BAD CSRF"]`, "text/plain", "HTTP 403 (Discourse rejected CSRF)", "bad_csrf"},
 		{"HTML", `<html>secret-marker</html>`, "text/html; secret-marker=secret-marker", "HTTP 403 (reason not identified)", "html"},
 		{"Discourse invalid_access", `{"errors":["secret-marker"],"error_type":"invalid_access"}`, "application/json", "HTTP 403 (Discourse denied password sign-in; check the forum’s sign-in options)", "invalid_access"},
+		{"Discourse invalid_access with HTML content type", `{"errors":["secret-marker"],"error_type":"invalid_access"}`, "text/html; charset=utf-8", "HTTP 403 (Discourse denied password sign-in; check the forum’s sign-in options)", "invalid_access"},
 		{"Unknown error type", `{"error_type":"secret-marker"}`, "application/json", "HTTP 403 (reason not identified)", "json"},
 		{"JSON", `{"error":"secret-marker"}`, "application/json", "HTTP 403 (reason not identified)", "json"},
 		{"other", "secret-marker", "text/plain", "HTTP 403 (reason not identified)", "other"},
