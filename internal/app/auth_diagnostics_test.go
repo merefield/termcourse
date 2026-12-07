@@ -25,13 +25,13 @@ func TestAuthenticationFailureDiagnostics(t *testing.T) {
 		mfa           bool
 		wantCurrent   int32
 	}{
-		{"HTTP failure", 403, `<html>secret-marker</html>`, 404, []string{"login: HTTP 403 (HTML response)"}, false, false, false, 0},
+		{"HTTP failure", 403, `<html>secret-marker</html>`, 404, []string{"login: HTTP 403 (reason not identified)"}, false, false, false, 0},
 		{"JSON failure", 200, `{"error":"secret-marker"}`, 200, []string{"login: server returned an error response"}, false, false, false, 0},
 		{"CSRF acquisition failure", 403, "", 404, []string{"login: CSRF acquisition: JSON: HTTP 403; HTML: CSRF token missing"}, false, false, false, 0},
 		{"BAD CSRF", 403, `["BAD CSRF"]`, 404, []string{"login: HTTP 403 (Discourse rejected CSRF)"}, false, false, false, 0},
 		{"invalid JSON", 200, `<html>secret-marker</html>`, 200, []string{"login: invalid JSON response"}, false, false, false, 0},
 		{"verification failure", 200, `{"user":{"username":"secret-marker"}}`, 503, []string{"login current-user check: HTTP 503"}, false, false, false, 1},
-		{"interactive failure", 403, `{"error":"secret-marker"}`, 404, []string{"interactive login: HTTP 403 (JSON response)"}, true, false, false, 0},
+		{"interactive failure", 403, `{"errors":["secret-marker"],"error_type":"invalid_access"}`, 404, []string{"interactive login: HTTP 403 (Discourse denied password sign-in; check the forum’s sign-in options)"}, true, false, false, 0},
 		{"API fallback", 403, `{"error":"secret-marker"}`, 401, []string{"login: HTTP 403", "API current-user check: HTTP 401"}, false, true, false, 1},
 		{"MFA failure", 403, `{"error":"secret-marker"}`, 404, []string{"second-factor login: HTTP 403"}, false, false, true, 0},
 		{"interactive MFA failure", 403, `{"error":"secret-marker"}`, 404, []string{"interactive second-factor login: HTTP 403"}, true, false, true, 0},
