@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
@@ -17,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/net/html"
 )
 
 const userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
@@ -284,8 +287,84 @@ func (c *Client) CurrentUser() (JSON, error) {
 	return data, err
 }
 
-// AuthErrorSummary deliberately excludes error messages, URLs, headers and bodies.
+var errCSRFMissing = errors.New("CSRF token missing")
+
+type csrfAcquisitionError struct {
+	jsonErr, htmlErr error
+}
+
+func (e *csrfAcquisitionError) Error() string {
+	return "CSRF acquisition: JSON: " + AuthErrorSummary(e.jsonErr) + "; HTML: " + AuthErrorSummary(e.htmlErr)
+}
+
+func (e *csrfAcquisitionError) Unwrap() []error {
+	return []error{e.jsonErr, e.htmlErr}
+}
+
+// authContentType returns only a fixed vocabulary, never a server-provided value.
+func authContentType(header http.Header) string {
+	raw := header.Get("Content-Type")
+	if raw == "" {
+		return "missing"
+	}
+	mediaType, _, err := mime.ParseMediaType(raw)
+	if err != nil {
+		return "other"
+	}
+	switch {
+	case mediaType == "application/json" || strings.HasSuffix(mediaType, "+json"):
+		return "json"
+	case mediaType == "text/html" || mediaType == "application/xhtml+xml":
+		return "html"
+	case mediaType == "text/plain":
+		return "text"
+	default:
+		return "other"
+	}
+}
+
+func authFailureKind(err *HTTPError) string {
+	if err.Status != http.StatusForbidden {
+		return ""
+	}
+	var messages []string
+	if json.Unmarshal(err.Body, &messages) == nil && len(messages) == 1 && messages[0] == "BAD CSRF" {
+		return "bad_csrf"
+	}
+	if authContentType(err.Header) == "html" || strings.HasPrefix(http.DetectContentType(err.Body), "text/html") {
+		return "html"
+	}
+	if json.Valid(err.Body) {
+		return "json"
+	}
+	return "other"
+}
+
+// LoginResponseSummary reports only fixed diagnostics, not arbitrary error bodies.
+func LoginResponseSummary(login JSON) string {
+	if status := Int(login["__http_status"]); status >= 300 && status <= 599 {
+		summary := fmt.Sprintf("HTTP %d", status)
+		if status == http.StatusForbidden {
+			switch String(login["__auth_failure_kind"]) {
+			case "bad_csrf":
+				summary += " (Discourse rejected CSRF)"
+			case "html":
+				summary += " (HTML response)"
+			case "json":
+				summary += " (JSON response)"
+			}
+		}
+		return summary
+	}
+	if login["error"] != nil || login["errors"] != nil {
+		return "server returned an error response"
+	}
+	return ""
+}
+
+// AuthErrorSummary deliberately excludes raw error messages, URLs, headers and bodies.
 func AuthErrorSummary(err error) string {
+	var csrfErr *csrfAcquisitionError
 	var httpErr *HTTPError
 	var dnsErr *net.DNSError
 	var netErr net.Error
@@ -293,6 +372,10 @@ func AuthErrorSummary(err error) string {
 	var syntaxErr *json.SyntaxError
 	var typeErr *json.UnmarshalTypeError
 	switch {
+	case errors.As(err, &csrfErr):
+		return csrfErr.Error()
+	case errors.Is(err, errCSRFMissing):
+		return "CSRF token missing"
 	case errors.As(err, &httpErr):
 		return fmt.Sprintf("HTTP %d", httpErr.Status)
 	case errors.As(err, &dnsErr):
@@ -314,6 +397,7 @@ func (c *Client) Login(username, password, otp string, otpMethod int) (JSON, err
 	c.log("login_start")
 	if _, err := c.EnsureCSRF(); err != nil {
 		c.log("http_auth_csrf_failed error=%s", AuthErrorSummary(err))
+		return nil, err
 	}
 	payload := JSON{"login": username, "password": password}
 	if otp != "" {
@@ -328,6 +412,8 @@ func (c *Client) Login(username, password, otp string, otpMethod int) (JSON, err
 			parsed = JSON{"error": string(httpErr.Body)}
 		}
 		parsed["__http_status"] = httpErr.Status
+		parsed["__auth_failure_kind"] = authFailureKind(httpErr)
+		c.log("http_auth_login_failure status=%d kind=%s", httpErr.Status, authFailureKind(httpErr))
 		return parsed, nil
 	}
 	return data, err
@@ -338,42 +424,86 @@ func (c *Client) EnsureCSRF() (string, error) {
 	if c.csrf != "" {
 		token := c.csrf
 		c.mu.Unlock()
+		c.log("http_auth_csrf_acquired source=cache token_present=true")
 		return token, nil
 	}
 	c.mu.Unlock()
-	data, err := c.getJSON("/session/csrf.json", nil)
-	if err == nil {
-		if token := String(data["csrf"]); token != "" {
+	data, jsonErr := c.getJSON("/session/csrf.json", nil)
+	if jsonErr == nil {
+		if token, ok := data["csrf"].(string); ok && strings.TrimSpace(token) != "" {
 			c.mu.Lock()
 			c.csrf = token
 			c.mu.Unlock()
+			c.log("http_auth_csrf_acquired source=json token_present=true")
 			return token, nil
 		}
+		jsonErr = errCSRFMissing
 		c.log("http_auth_csrf_json missing token")
 	} else {
-		c.log("http_auth_csrf_json error=%s", AuthErrorSummary(err))
+		c.log("http_auth_csrf_json error=%s", AuthErrorSummary(jsonErr))
 	}
-	body, getErr := c.getBytes("/", 2<<20, 0)
-	if getErr != nil {
-		c.log("http_auth_csrf_html error=%s", AuthErrorSummary(getErr))
-		if err != nil {
-			return "", err
+
+	token, htmlErr := c.fetchHTMLCSRF()
+	if htmlErr == nil {
+		c.mu.Lock()
+		c.csrf = token
+		c.mu.Unlock()
+		c.log("http_auth_csrf_acquired source=html token_present=true")
+		return token, nil
+	}
+	c.log("http_auth_csrf_html error=%s", AuthErrorSummary(htmlErr))
+	return "", &csrfAcquisitionError{jsonErr: jsonErr, htmlErr: htmlErr}
+}
+
+// Authentication bootstrap deliberately does not follow redirects.
+func (c *Client) fetchHTMLCSRF() (string, error) {
+	response, err := c.performWithAccept(http.MethodGet, "/", nil, "text/html")
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return "", newHTTPError(response, nil)
+	}
+	const limit = 2 << 20
+	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if err != nil {
+		return "", err
+	}
+	if len(body) > limit {
+		return "", errors.New("CSRF HTML response too large")
+	}
+	return extractHTMLCSRF(body)
+}
+
+func extractHTMLCSRF(body []byte) (string, error) {
+	tokenizer := html.NewTokenizer(bytes.NewReader(body))
+	for {
+		switch tokenizer.Next() {
+		case html.ErrorToken:
+			if err := tokenizer.Err(); err != io.EOF {
+				return "", err
+			}
+			return "", errCSRFMissing
+		case html.StartTagToken, html.SelfClosingTagToken:
+			tag := tokenizer.Token()
+			if tag.Data != "meta" {
+				continue
+			}
+			var name, content string
+			for _, attr := range tag.Attr {
+				switch attr.Key {
+				case "name":
+					name = attr.Val
+				case "content":
+					content = attr.Val
+				}
+			}
+			if strings.EqualFold(name, "csrf-token") && strings.TrimSpace(content) != "" {
+				return content, nil
+			}
 		}
-		return "", getErr
 	}
-	marker := `name="csrf-token" content="`
-	if start := bytes.Index(body, []byte(marker)); start >= 0 {
-		start += len(marker)
-		if end := bytes.IndexByte(body[start:], '"'); end >= 0 {
-			token := string(body[start : start+end])
-			c.mu.Lock()
-			c.csrf = token
-			c.mu.Unlock()
-			return token, nil
-		}
-	}
-	c.log("http_auth_csrf_html missing token")
-	return "", errors.New("CSRF token missing")
 }
 
 func (c *Client) MessageBusHeaders() http.Header {
@@ -496,6 +626,12 @@ func (c *Client) requestJSON(method, path string, payload JSON) (JSON, error) {
 }
 
 func (c *Client) perform(method, path string, payload JSON) (*http.Response, error) {
+	return c.performWithAccept(method, path, payload, "application/json")
+}
+
+func (c *Client) performWithAccept(method, path string, payload JSON, accept string) (*http.Response, error) {
+	authRequest := path == "/session/csrf.json" || path == "/session.json" ||
+		path == "/session/current.json" || (path == "/" && accept == "text/html")
 	target, err := c.resolve(path)
 	if err != nil {
 		return nil, err
@@ -518,7 +654,7 @@ func (c *Client) perform(method, path string, payload JSON) (*http.Response, err
 			return nil, reqErr
 		}
 		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("Accept", "application/json")
+		request.Header.Set("Accept", accept)
 		request.Header.Set("User-Agent", userAgent)
 		if strings.TrimSpace(c.APIKey) != "" {
 			request.Header.Set("Api-Key", c.APIKey)
@@ -538,13 +674,26 @@ func (c *Client) perform(method, path string, payload JSON) (*http.Response, err
 			httpClient = c.ipv4Client
 		}
 		c.log("http_request method=%s path=%s ipv4=%t", method, path, ipv4)
+		if authRequest && c.debug {
+			// Log effective proxy use, never the proxy URL or credentials.
+			proxy, proxyErr := http.ProxyFromEnvironment(request)
+			c.log("http_auth_request method=%s path=%s csrf_header_present=%t cookie_count=%d proxy_used=%t proxy_error=%t",
+				method, path, csrf != "", len(c.jar.Cookies(request.URL)), proxy != nil, proxyErr != nil)
+		}
 		response, requestErr := httpClient.Do(request)
 		if requestErr == nil {
-			c.log(
-				"http_response method=%s path=%s status=%d ms=%.1f retry_after=%q rate_limit_code=%q",
-				method, path, response.StatusCode, time.Since(started).Seconds()*1000,
-				response.Header.Get("Retry-After"), response.Header.Get("Discourse-Rate-Limit-Error-Code"),
-			)
+			if authRequest {
+				c.log("http_response method=%s path=%s status=%d ms=%.1f", method, path, response.StatusCode, time.Since(started).Seconds()*1000)
+				if c.debug {
+					c.logAuthResponse(request, response)
+				}
+			} else {
+				c.log(
+					"http_response method=%s path=%s status=%d ms=%.1f retry_after=%q rate_limit_code=%q",
+					method, path, response.StatusCode, time.Since(started).Seconds()*1000,
+					response.Header.Get("Retry-After"), response.Header.Get("Discourse-Rate-Limit-Error-Code"),
+				)
+			}
 			return response, nil
 		}
 		lastErr = requestErr
@@ -560,6 +709,29 @@ func (c *Client) perform(method, path string, payload JSON) (*http.Response, err
 		}
 	}
 	return nil, lastErr
+}
+
+func (c *Client) logAuthResponse(request *http.Request, response *http.Response) {
+	redirect := "none"
+	if response.StatusCode >= 300 && response.StatusCode < 400 {
+		redirect = "missing"
+		if location := response.Header.Get("Location"); location != "" {
+			redirect = "invalid"
+			if next, err := request.URL.Parse(location); err == nil {
+				redirect = "cross_origin"
+				if strings.EqualFold(next.Scheme, request.URL.Scheme) && strings.EqualFold(next.Host, request.URL.Host) {
+					redirect = "same_origin"
+				}
+			}
+		}
+	}
+	header := response.Header
+	// Header presence is evidence only; no provider or rejection is inferred.
+	c.log("http_auth_response status=%d content_type=%s cookie_count=%d set_cookie_present=%t redirect=%s via_present=%t cf_ray_present=%t cf_mitigated_present=%t server_header_present=%t retry_after_present=%t rate_limit_code_present=%t",
+		response.StatusCode, authContentType(header), len(c.jar.Cookies(request.URL)),
+		header.Get("Set-Cookie") != "", redirect, header.Get("Via") != "",
+		header.Get("CF-Ray") != "", header.Get("CF-Mitigated") != "", header.Get("Server") != "",
+		header.Get("Retry-After") != "", header.Get("Discourse-Rate-Limit-Error-Code") != "")
 }
 
 func (c *Client) resolve(path string) (string, error) {

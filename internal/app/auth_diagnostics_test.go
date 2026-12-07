@@ -25,14 +25,16 @@ func TestAuthenticationFailureDiagnostics(t *testing.T) {
 		mfa           bool
 		wantCurrent   int32
 	}{
-		{"HTTP failure", 403, `<html>secret-marker</html>`, 404, []string{"login: HTTP 403", "no authenticated username returned"}, false, false, false, 1},
-		{"JSON failure", 200, `{"error":"secret-marker"}`, 200, []string{"login: server returned an error response", "no authenticated username returned"}, false, false, false, 1},
+		{"HTTP failure", 403, `<html>secret-marker</html>`, 404, []string{"login: HTTP 403 (HTML response)"}, false, false, false, 0},
+		{"JSON failure", 200, `{"error":"secret-marker"}`, 200, []string{"login: server returned an error response"}, false, false, false, 0},
+		{"CSRF acquisition failure", 403, "", 404, []string{"login: CSRF acquisition: JSON: HTTP 403; HTML: CSRF token missing"}, false, false, false, 0},
+		{"BAD CSRF", 403, `["BAD CSRF"]`, 404, []string{"login: HTTP 403 (Discourse rejected CSRF)"}, false, false, false, 0},
 		{"invalid JSON", 200, `<html>secret-marker</html>`, 200, []string{"login: invalid JSON response"}, false, false, false, 0},
 		{"verification failure", 200, `{"user":{"username":"secret-marker"}}`, 503, []string{"login current-user check: HTTP 503"}, false, false, false, 1},
-		{"interactive failure", 403, `{"error":"secret-marker"}`, 404, []string{"interactive login: HTTP 403", "no authenticated username returned"}, true, false, false, 1},
-		{"API fallback", 403, `{"error":"secret-marker"}`, 401, []string{"login: HTTP 403", "API current-user check: HTTP 401"}, false, true, false, 2},
-		{"MFA failure", 403, `{"error":"secret-marker"}`, 404, []string{"second-factor login: HTTP 403"}, false, false, true, 1},
-		{"interactive MFA failure", 403, `{"error":"secret-marker"}`, 404, []string{"interactive second-factor login: HTTP 403"}, true, false, true, 1},
+		{"interactive failure", 403, `{"error":"secret-marker"}`, 404, []string{"interactive login: HTTP 403 (JSON response)"}, true, false, false, 0},
+		{"API fallback", 403, `{"error":"secret-marker"}`, 401, []string{"login: HTTP 403", "API current-user check: HTTP 401"}, false, true, false, 1},
+		{"MFA failure", 403, `{"error":"secret-marker"}`, 404, []string{"second-factor login: HTTP 403"}, false, false, true, 0},
+		{"interactive MFA failure", 403, `{"error":"secret-marker"}`, 404, []string{"interactive second-factor login: HTTP 403"}, true, false, true, 0},
 		{"interactive MFA accepted then verification failure", 200, `{"user":{"username":"secret-marker"}}`, 503, []string{"interactive current-user check: HTTP 503"}, true, false, true, 1},
 		{"interactive invalid JSON", 200, `<html>secret-marker</html>`, 200, []string{"interactive login: invalid JSON response"}, true, false, false, 0},
 		{"interactive MFA invalid JSON", 200, `<html>secret-marker</html>`, 200, []string{"interactive second-factor login: invalid JSON response"}, true, false, true, 0},
@@ -58,8 +60,21 @@ func TestAuthenticationFailureDiagnostics(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
 				case "/session/csrf.json":
+					if tc.name == "CSRF acquisition failure" {
+						w.WriteHeader(http.StatusForbidden)
+						_, _ = io.WriteString(w, "secret-marker")
+						return
+					}
 					_, _ = io.WriteString(w, `{"csrf":"secret-marker"}`)
+				case "/":
+					if tc.name != "CSRF acquisition failure" {
+						t.Error("unexpected HTML fallback")
+					}
+					_, _ = io.WriteString(w, "<html>secret-marker</html>")
 				case "/session.json":
+					if tc.name == "CSRF acquisition failure" {
+						t.Error("credential POST after failed CSRF acquisition")
+					}
 					body, _ := io.ReadAll(r.Body)
 					if tc.mfa && !bytes.Contains(body, []byte(`"second_factor_token"`)) {
 						if tc.interactive {
@@ -113,6 +128,9 @@ func TestAuthenticationFailureDiagnostics(t *testing.T) {
 				if !strings.Contains(stderr.String(), want) {
 					t.Errorf("stderr = %q, missing %q", stderr.String(), want)
 				}
+			}
+			if tc.wantCurrent == 0 && strings.Contains(stderr.String(), "no authenticated username returned") {
+				t.Fatal("redundant current-user failure after login rejection")
 			}
 			if strings.Contains(stderr.String(), "secret-marker") {
 				t.Fatal("authentication diagnostic leaked sensitive data")
