@@ -323,13 +323,16 @@ func authContentType(header http.Header) string {
 	}
 }
 
-func authFailureKind(err *HTTPError) string {
+func authFailureKind(err *HTTPError, parsed JSON) string {
 	if err.Status != http.StatusForbidden {
 		return ""
 	}
 	var messages []string
 	if json.Unmarshal(err.Body, &messages) == nil && len(messages) == 1 && messages[0] == "BAD CSRF" {
 		return "bad_csrf"
+	}
+	if parsed["error_type"] == "invalid_access" {
+		return "invalid_access"
 	}
 	if authContentType(err.Header) == "html" || strings.HasPrefix(http.DetectContentType(err.Body), "text/html") {
 		return "html"
@@ -348,10 +351,10 @@ func LoginResponseSummary(login JSON) string {
 			switch String(login["__auth_failure_kind"]) {
 			case "bad_csrf":
 				summary += " (Discourse rejected CSRF)"
-			case "html":
-				summary += " (HTML response)"
-			case "json":
-				summary += " (JSON response)"
+			case "invalid_access":
+				summary += " (Discourse denied password sign-in; check the forum’s sign-in options)"
+			default:
+				summary += " (reason not identified)"
 			}
 		}
 		return summary
@@ -412,8 +415,9 @@ func (c *Client) Login(username, password, otp string, otpMethod int) (JSON, err
 			parsed = JSON{"error": string(httpErr.Body)}
 		}
 		parsed["__http_status"] = httpErr.Status
-		parsed["__auth_failure_kind"] = authFailureKind(httpErr)
-		c.log("http_auth_login_failure status=%d kind=%s", httpErr.Status, authFailureKind(httpErr))
+		kind := authFailureKind(httpErr, parsed)
+		parsed["__auth_failure_kind"] = kind
+		c.log("http_auth_login_failure status=%d kind=%s", httpErr.Status, kind)
 		return parsed, nil
 	}
 	return data, err
