@@ -10,7 +10,10 @@ import (
 	"github.com/merefield/termcourse/internal/discourse"
 )
 
-const progressKeyPrefix = "__progress:"
+const (
+	progressKeyPrefix = "__progress:"
+	postLikeKeyPrefix = "__post-like:"
+)
 
 func progressKey(index int) string { return progressKeyPrefix + strconv.Itoa(index) }
 
@@ -134,6 +137,12 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 			u.requestPrimary(tab)
 			return false, "navigate"
 		}
+		if value, ok := strings.CutPrefix(key, postLikeKeyPrefix); ok {
+			if index, err := strconv.Atoi(value); err == nil && index >= 0 && index < len(all) {
+				u.toggleLike(all[index])
+			}
+			continue
+		}
 		if row, ok := parseRowKey(key); ok {
 			if row >= 0 && row < len(all) {
 				selected = row
@@ -250,16 +259,23 @@ func (u *UI) renderTopic(topic discourse.JSON, all []discourse.JSON, selected, s
 	progress := u.progressFooter(current, total, width)
 	footerRows := len(progress) + 1
 	screen, pane := u.mainPane(header, width, height, footerRows)
-	body, postIndexes, imageWidths := u.postListLines(all, selected, scroll, pane.height, max(pane.width, 1))
+	body, rows := u.postListLines(all, selected, scroll, pane.height, max(pane.width, 1))
 	u.drawMainPane(screen, pane, body)
-	for index := 0; index < pane.height && index < len(body); index++ {
-		// Image regions precede the overlapping post-selection region.
-		if imageWidths[index] > 0 {
-			u.addMouseRegion(pane.x, pane.y+index, imageWidths[index], 1, keyExpandImage)
+	for index, row := range rows[:min(pane.height, len(rows))] {
+		if row.postIndex < 0 {
+			continue
 		}
-		if postIndexes[index] >= 0 {
-			u.addMouseRegion(pane.x, pane.y+index, pane.width, 1, rowKey(postIndexes[index]))
+		y := pane.y + index
+		// Image and like targets take precedence over row selection.
+		if row.imageWidth > 0 {
+			u.addMouseRegion(pane.x, y, row.imageWidth, 1, keyExpandImage)
 		}
+		if row.header && u.mouseEnabled && !u.options.Anonymous {
+			indicator := truncateVisible(u.likeIndicator(all[row.postIndex]), pane.width-1)
+			likeWidth := visibleWidth(indicator)
+			u.addMouseRegion(pane.x+pane.width-likeWidth, y, likeWidth, 1, postLikeKeyPrefix+strconv.Itoa(row.postIndex))
+		}
+		u.addMouseRegion(pane.x, y, pane.width, 1, rowKey(row.postIndex))
 	}
 	progressStart := max(height-footerRows, 0)
 	copy(screen[progressStart:], progress)
@@ -269,9 +285,15 @@ func (u *UI) renderTopic(topic discourse.JSON, all []discourse.JSON, selected, s
 	u.renderer.Render(screen, width, height, "topic-"+formatCount(topic["id"]), -1, -1, force)
 }
 
-func (u *UI) postListLines(all []discourse.JSON, selected, scroll, available, width int) ([]string, []int, []int) {
+type topicPostRow struct {
+	postIndex  int
+	imageWidth int
+	header     bool
+}
+
+func (u *UI) postListLines(all []discourse.JSON, selected, scroll, available, width int) ([]string, []topicPostRow) {
 	if len(all) == 0 {
-		return []string{u.t("ui.empty.posts")}, []int{-1}, []int{0}
+		return []string{u.t("ui.empty.posts")}, []topicPostRow{{postIndex: -1}}
 	}
 	selectedBlock, previewLines := u.postBlockWithPreview(all[selected], true, width)
 	maxSelected := min(max(int(float64(available)*0.6), 6), len(selectedBlock))
@@ -286,18 +308,17 @@ func (u *UI) postListLines(all []discourse.JSON, selected, scroll, available, wi
 	}
 	type block struct {
 		index int
+		start int
 		lines []string
 	}
-	blocks := []block{{selected, selectedBlock}}
+	blocks := []block{{index: selected, start: scroll, lines: selectedBlock}}
 	remaining := available - len(selectedBlock) - 1
 	for offset := 1; remaining > 0 && (selected-offset >= 0 || selected+offset < len(all)); offset++ {
 		if selected-offset >= 0 {
 			lines := u.postBlock(all[selected-offset], false, width)
-			if len(lines)+1 > remaining {
-				lines = lines[max(len(lines)-(remaining-1), 0):]
-			}
-			blocks = append([]block{{selected - offset, lines}}, blocks...)
-			remaining -= len(lines) + 1
+			start := max(len(lines)-(remaining-1), 0)
+			blocks = append([]block{{index: selected - offset, start: start, lines: lines[start:]}}, blocks...)
+			remaining -= len(lines) - start + 1
 		}
 		if remaining <= 0 {
 			break
@@ -307,33 +328,32 @@ func (u *UI) postListLines(all []discourse.JSON, selected, scroll, available, wi
 			if len(lines)+1 > remaining {
 				lines = lines[:max(remaining-1, 0)]
 			}
-			blocks = append(blocks, block{selected + offset, lines})
+			blocks = append(blocks, block{index: selected + offset, lines: lines})
 			remaining -= len(lines) + 1
 		}
 	}
 	var out []string
-	var postIndexes, imageWidths []int
+	var rows []topicPostRow
 	for index, item := range blocks {
 		out = append(out, item.lines...)
 		for row, line := range item.lines {
-			postIndexes = append(postIndexes, item.index)
-			imageWidth := 0
+			lineIndex := item.start + row
+			layout := topicPostRow{postIndex: item.index, header: lineIndex == 0}
 			// The post header and Image label precede the preview. Scroll
 			// indicators replace the edge rows, so those cells are not images.
-			if item.index == selected && row+scroll >= 2 && row+scroll <= previewLines &&
+			if item.index == selected && lineIndex >= 2 && lineIndex <= previewLines &&
 				!(row == 0 && scroll > 0) &&
 				!(row == len(item.lines)-1 && scroll < maxScroll) {
-				imageWidth = min(visibleWidth(line), width)
+				layout.imageWidth = min(visibleWidth(line), width)
 			}
-			imageWidths = append(imageWidths, imageWidth)
+			rows = append(rows, layout)
 		}
 		if index != len(blocks)-1 {
 			out = append(out, u.style.Text(strings.Repeat("─", width), roleSeparator))
-			postIndexes = append(postIndexes, -1)
-			imageWidths = append(imageWidths, 0)
+			rows = append(rows, topicPostRow{postIndex: -1})
 		}
 	}
-	return out, postIndexes, imageWidths
+	return out, rows
 }
 
 func (u *UI) postBlock(post discourse.JSON, expanded bool, width int) []string {

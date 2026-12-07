@@ -313,7 +313,8 @@ Topic view:
 
 - Use Up/Down or the mouse wheel to move between posts. Use Left/Right to scroll the expanded post.
 - Click the read-progress track to jump to the corresponding position in the complete topic.
-- `l` toggles like; `r` replies to the topic; `p` replies to the post.
+- When signed in, click a post’s heart or like count to toggle your like. Press `l` to toggle the selected post’s like.
+- `r` replies to the topic; `p` replies to the post.
 - `s` searches; `n` opens notifications; `x` opens an image.
 - Escape/Backspace goes back; `q` quits.
 

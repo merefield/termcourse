@@ -675,6 +675,70 @@ func TestEnteredDraftTitlePromptKeepsPrimaryNavigationLocked(t *testing.T) {
 	}
 }
 
+type topicLikeRecorder struct {
+	Client
+	likes, unlikes []int
+}
+
+func (c *topicLikeRecorder) LikePost(id int) (discourse.JSON, error) {
+	c.likes = append(c.likes, id)
+	return nil, nil
+}
+
+func (c *topicLikeRecorder) UnlikePost(id int) (discourse.JSON, error) {
+	c.unlikes = append(c.unlikes, id)
+	return nil, nil
+}
+
+func (*topicLikeRecorder) UpdateTopicReadState(_, _, _ int) bool { return true }
+
+func TestClickPostHeartTogglesLikeOnThatPost(t *testing.T) {
+	u := newLogoTestUI()
+	client := &topicLikeRecorder{}
+	u.client = client
+	first := discourse.JSON{"id": 101, "post_number": 1, "username": "one", "raw": "First"}
+	other := discourse.JSON{"id": 102, "post_number": 2, "username": "two", "raw": "Second", "actions_summary": []any{
+		discourse.JSON{"id": 2, "count": 3, "acted": false},
+	}}
+	topic := discourse.JSON{"id": 42, "title": "Topic", "post_stream": discourse.JSON{"posts": []any{first, other}}}
+	u.topicCache[42] = topic
+	u.renderTopic(topic, posts(topic), 0, 0, false, primaryTopics)
+
+	var click tea.MouseClickMsg
+	for _, region := range u.mouseRegions {
+		if region.key == rowKey(1) {
+			click = tea.MouseClickMsg{X: region.x1 - 1, Y: region.y0, Button: tea.MouseLeft}
+			break
+		}
+	}
+	if click.Button == tea.MouseNone {
+		t.Fatal("second post header was not rendered")
+	}
+	countClick := click
+	countClick.X -= visibleWidth(u.likeIndicator(other)) - 1
+	for _, input := range []tea.Msg{
+		countClick,
+		tea.KeyPressMsg{Code: 'l', Text: "l"},
+		click,
+		tea.KeyPressMsg{Code: tea.KeyEscape},
+	} {
+		u.terminal.state.inputs <- terminalInput{msg: input}
+	}
+	u.topicLoop(42, 1, "")
+	if !slices.Equal(client.likes, []int{102, 101}) || !slices.Equal(client.unlikes, []int{102}) {
+		t.Fatalf("likes = %v and unlikes = %v, want likes [102 101] and unlikes [102]", client.likes, client.unlikes)
+	}
+	if !postLiked(first) || postLiked(other) || discourse.Int(likeAction(other)["count"]) != 3 {
+		t.Fatalf("like state after toggles = %v, %v", likeAction(first), likeAction(other))
+	}
+
+	u.options.Anonymous = true
+	u.renderTopic(topic, posts(topic), 0, 0, false, primaryTopics)
+	if got := u.mouseKey(click); got != rowKey(1) {
+		t.Fatalf("anonymous heart click = %q, want post selection", got)
+	}
+}
+
 func TestPostRenderingRetainsMouseSelectionGeometry(t *testing.T) {
 	u := &UI{style: NewStyle(testTheme(), &bytes.Buffer{}), locale: "en"}
 	posts := []discourse.JSON{
@@ -682,20 +746,33 @@ func TestPostRenderingRetainsMouseSelectionGeometry(t *testing.T) {
 		{"username": "two", "raw": "Second\n\nwith detail"},
 		{"username": "three", "raw": "Third"},
 	}
-	lines, indexes, _ := u.postListLines(posts, 1, 0, 18, 52)
-	if len(lines) != len(indexes) {
-		t.Fatalf("post lines=%d, hit indexes=%d", len(lines), len(indexes))
+	lines, rows := u.postListLines(posts, 1, 0, 18, 52)
+	if len(lines) != len(rows) {
+		t.Fatalf("post lines=%d, hit rows=%d", len(lines), len(rows))
 	}
 	found := map[int]bool{}
-	for _, index := range indexes {
-		if index >= 0 {
-			found[index] = true
+	for _, row := range rows {
+		if row.header {
+			found[row.postIndex] = true
 		}
 	}
 	for index := range posts {
 		if !found[index] {
-			t.Fatalf("post %d has no selectable rendered cells: %#v", index, indexes)
+			t.Fatalf("post %d has no rendered header: %#v", index, rows)
 		}
+	}
+
+	posts[1]["raw"] = strings.Repeat("Second\n\n", 20)
+	_, rows = u.postListLines(posts, 1, 3, 9, 52)
+	visiblePosts := map[int]bool{}
+	for _, row := range rows {
+		visiblePosts[row.postIndex] = true
+		if row.header && (row.postIndex == 0 || row.postIndex == 1) {
+			t.Fatalf("a clipped or scrolled post body was marked as a header: %#v", rows)
+		}
+	}
+	if !visiblePosts[0] || !visiblePosts[1] {
+		t.Fatalf("test needs visible body rows from both posts: %#v", rows)
 	}
 }
 
