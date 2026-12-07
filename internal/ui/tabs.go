@@ -172,8 +172,9 @@ func (u *UI) mouseKey(msg tea.MouseMsg) string {
 	mouse := msg.Mouse()
 	hovered := ""
 	for _, region := range u.mouseRegions {
-		// Rows and images respond to clicks without a hover style.
-		if strings.HasPrefix(region.key, "__row:") || region.key == keyExpandImage || region.key == keyCloseImage {
+		// Row selection and inline post actions have no hover style.
+		if strings.HasPrefix(region.key, "__row:") || strings.HasPrefix(region.key, postLikeKeyPrefix) ||
+			region.key == keyExpandImage || region.key == keyCloseImage {
 			continue
 		}
 		if mouse.X >= region.x0 && mouse.X < region.x1 && mouse.Y >= region.y0 && mouse.Y < region.y1 {
