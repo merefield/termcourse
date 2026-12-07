@@ -408,6 +408,7 @@ func (u *UI) postBlock(post discourse.JSON, expanded bool, width int) []string {
 func (u *UI) postBlockWithPreview(post discourse.JSON, expanded bool, width int) ([]string, int) {
 	bodyWidth := max(width-3, 1)
 	raw := discourse.String(post["raw"])
+	actionPost := isSmallAction(post)
 	var body []string
 	previewLines := 0
 	if expanded {
@@ -417,11 +418,20 @@ func (u *UI) postBlockWithPreview(post discourse.JSON, expanded bool, width int)
 			body = append(body, u.style.Text(u.t("ui.posts.expand_image"), roleListMeta))
 		}
 	}
-	for _, line := range u.postTextLines(post, bodyWidth) {
+	textLines := u.postTextLines(post, bodyWidth)
+	if actionPost && len(textLines) == 1 && strings.TrimSpace(stripANSI(textLines[0])) == "" {
+		textLines = nil
+	}
+	for _, line := range textLines {
 		body = append(body, u.style.Text(line, roleListText))
 	}
-	username := u.style.Text("@"+discourse.String(post["username"]), rolePostUsername)
-	header := headerLine(username, u.likeIndicator(post), width)
+	var header string
+	if actionPost {
+		header = u.smallActionHeader(post, width)
+	} else {
+		username := u.style.Text("@"+discourse.String(post["username"]), rolePostUsername)
+		header = headerLine(username, u.likeIndicator(post), width)
+	}
 	if expanded {
 		header = u.style.Selected(header)
 		return append([]string{header}, body...), previewLines
@@ -472,7 +482,7 @@ func (u *UI) addProgressRegions(y, current, total, width, height int) {
 }
 
 func (u *UI) toggleLike(post discourse.JSON) {
-	if u.options.Anonymous {
+	if u.options.Anonymous || isSmallAction(post) {
 		return
 	}
 	liked := postLiked(post)
@@ -501,6 +511,9 @@ func (u *UI) toggleLike(post discourse.JSON) {
 }
 
 func (u *UI) likeIndicator(post discourse.JSON) string {
+	if isSmallAction(post) {
+		return ""
+	}
 	action := likeAction(post)
 	count := discourse.Int(action["count"])
 	heart := "♡"
