@@ -739,6 +739,47 @@ func TestClickPostHeartTogglesLikeOnThatPost(t *testing.T) {
 	}
 }
 
+func TestSinglePostUsesAvailablePaneHeight(t *testing.T) {
+	u := &UI{style: NewStyle(testTheme(), &bytes.Buffer{}), locale: "en"}
+	post := discourse.JSON{"username": "reader", "raw": strings.Repeat("Paragraph\n\n", 7) + "Last paragraph"}
+	posts := []discourse.JSON{post}
+	full := u.postBlock(post, true, 52)
+	height := len(full) - 2
+	lines, _, viewport := u.postListLines(posts, 0, 3, height, 52)
+	if len(lines) != height || viewport.start != 3 {
+		t.Fatalf("smaller pane rendered %d rows, viewport %+v", len(lines), viewport)
+	}
+	lines, _, viewport = u.postListLines(posts, 0, viewport.start, len(full), 52)
+	if !slices.Equal(lines, full) {
+		t.Errorf("post with %d rows in a pane of the same height did not render in full: %q", len(full), lines)
+	}
+	if viewport.start != 0 || viewport.maxStart != 0 {
+		t.Errorf("the whole post is visible after growing the pane but scrolling is still possible: %+v", viewport)
+	}
+}
+
+func TestPostScrollingReachesEveryLineInShortPanes(t *testing.T) {
+	const total = 16
+	for height := 1; height < total; height++ {
+		t.Run(strconv.Itoa(height), func(t *testing.T) {
+			viewport := layoutPostViewport(total, height, 0)
+			for viewport.start < viewport.maxStart {
+				next := layoutPostViewport(total, height, viewport.start+viewport.step)
+				if next.start <= viewport.start || next.start > viewport.end {
+					t.Fatalf("scrolling from %+v to %+v skips content or stops early", viewport, next)
+				}
+				viewport = next
+			}
+			if viewport.end != total {
+				t.Errorf("last viewport %+v does not reach line %d", viewport, total)
+			}
+			if pastEnd := layoutPostViewport(total, height, total); pastEnd != viewport {
+				t.Errorf("scrolling past the end gave %+v, want %+v", pastEnd, viewport)
+			}
+		})
+	}
+}
+
 func TestPostRenderingRetainsMouseSelectionGeometry(t *testing.T) {
 	u := &UI{style: NewStyle(testTheme(), &bytes.Buffer{}), locale: "en"}
 	posts := []discourse.JSON{
@@ -746,7 +787,7 @@ func TestPostRenderingRetainsMouseSelectionGeometry(t *testing.T) {
 		{"username": "two", "raw": "Second\n\nwith detail"},
 		{"username": "three", "raw": "Third"},
 	}
-	lines, rows := u.postListLines(posts, 1, 0, 18, 52)
+	lines, rows, _ := u.postListLines(posts, 1, 0, 18, 52)
 	if len(lines) != len(rows) {
 		t.Fatalf("post lines=%d, hit rows=%d", len(lines), len(rows))
 	}
@@ -763,16 +804,20 @@ func TestPostRenderingRetainsMouseSelectionGeometry(t *testing.T) {
 	}
 
 	posts[1]["raw"] = strings.Repeat("Second\n\n", 20)
-	_, rows = u.postListLines(posts, 1, 3, 9, 52)
-	visiblePosts := map[int]bool{}
+	const height = 9
+	lines, rows, _ = u.postListLines(posts, 1, 3, height, 52)
+	if len(lines) != height || len(rows) != height {
+		t.Fatalf("pane height=%d, post lines=%d, hit rows=%d", height, len(lines), len(rows))
+	}
+	counts := map[int]int{}
 	for _, row := range rows {
-		visiblePosts[row.postIndex] = true
-		if row.header && (row.postIndex == 0 || row.postIndex == 1) {
-			t.Fatalf("a clipped or scrolled post body was marked as a header: %#v", rows)
+		counts[row.postIndex]++
+		if row.postIndex >= 0 && row.header != (row.postIndex != 1) {
+			t.Fatalf("expected a header for each neighboring post and body rows for the scrolled post: %#v", rows)
 		}
 	}
-	if !visiblePosts[0] || !visiblePosts[1] {
-		t.Fatalf("test needs visible body rows from both posts: %#v", rows)
+	if counts[0] != 1 || counts[1] != height-4 || counts[2] != 1 {
+		t.Fatalf("expected one row for each neighboring post and five rows for the selected post: %#v", rows)
 	}
 }
 

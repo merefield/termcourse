@@ -328,7 +328,7 @@ Topic list:
 
 Topic view:
 
-- Use Up/Down or the mouse wheel to move between posts. Use Left/Right to scroll the expanded post.
+- Use Up/Down or the mouse wheel to move between posts. The expanded post is shown in full when it fits. Use Left/Right to scroll longer posts.
 - Click the read-progress track to jump to the corresponding position in the complete topic.
 - When signed in, click a post’s heart or like count to toggle your like. Press `l` to toggle the selected post’s like.
 - `r` replies to the topic; `p` replies to the post.
