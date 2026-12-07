@@ -30,6 +30,19 @@ tr:
     errors:
       missing_url: "discourse_url eksik."
       login_failed: "Giriş başarısız."
+    email_login:
+      help: "E-postayla gönderilen kodla giriş yap"
+      email_help: "Kodla giriş için e-posta adresi"
+      address: "E-posta adresi:"
+      address_required: "E-posta adresi gerekli."
+      code: "E-postadaki altı haneli kodu yapıştırın:"
+      code_format: "E-postadaki altı hanenin tamamını girin."
+      unavailable: "Bu forumda e-posta koduyla giriş devre dışı olabilir"
+      request: "E-posta kodu iste"
+      verify: "E-posta kodunu doğrula"
+      rejected: "Discourse girişi reddetti. Kodu kontrol edin veya tarayıcıdan giriş yapın."
+      browser: "Tarayıcınızda girişe devam edin."
+      no_session: "Discourse oturum açamadı."
   ui:
     headers:
       topic: "Konu"

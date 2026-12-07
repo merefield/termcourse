@@ -15,6 +15,7 @@ type Credentials struct {
 	Auth        string
 	Username    string
 	Password    string
+	Email       string
 	APIKey      string
 	APIUsername string
 }
@@ -57,6 +58,8 @@ func LoadSiteCredentials(baseURL string) Credentials {
 			UsernameEnv    string `yaml:"username_env"`
 			Password       string `yaml:"password"`
 			PasswordEnv    string `yaml:"password_env"`
+			Email          string `yaml:"email"`
+			EmailEnv       string `yaml:"email_env"`
 			APIKey         string `yaml:"api_key"`
 			APIKeyEnv      string `yaml:"api_key_env"`
 			APIUsername    string `yaml:"api_username"`
@@ -80,7 +83,8 @@ func LoadSiteCredentials(baseURL string) Credentials {
 	}
 	return Credentials{
 		Auth: value(site.Auth, site.AuthEnv), Username: value(site.Username, site.UsernameEnv),
-		Password: value(site.Password, site.PasswordEnv), APIKey: value(site.APIKey, site.APIKeyEnv),
+		Password: value(site.Password, site.PasswordEnv), Email: value(site.Email, site.EmailEnv),
+		APIKey:      value(site.APIKey, site.APIKeyEnv),
 		APIUsername: value(site.APIUsername, site.APIUsernameEnv),
 	}
 }

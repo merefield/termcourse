@@ -30,6 +30,19 @@ fi:
     errors:
       missing_url: "discourse_url puuttuu."
       login_failed: "Kirjautuminen epäonnistui."
+    email_login:
+      help: "Kirjaudu sähköpostitse lähetettävällä koodilla"
+      email_help: "Sähköpostiosoite koodilla kirjautumiseen"
+      address: "Sähköpostiosoite:"
+      address_required: "Sähköpostiosoite vaaditaan."
+      code: "Liitä sähköpostissa saamasi kuusinumeroinen koodi:"
+      code_format: "Syötä kaikki kuusi sähköpostissa saamaasi numeroa."
+      unavailable: "Sähköpostikoodilla kirjautuminen voi olla pois käytöstä tällä foorumilla"
+      request: "Pyydä koodi sähköpostiin"
+      verify: "Tarkista sähköpostikoodi"
+      rejected: "Discourse hylkäsi kirjautumisen. Tarkista koodi tai kirjaudu selaimessa."
+      browser: "Jatka kirjautumista selaimessa."
+      no_session: "Discourse ei luonut kirjautumisistuntoa."
   ui:
     headers:
       topic: "Aihe"

@@ -30,6 +30,19 @@ sv:
     errors:
       missing_url: "discourse_url saknas."
       login_failed: "Inloggningen misslyckades."
+    email_login:
+      help: "Logga in med en kod som skickas via e-post"
+      email_help: "E-postadress för inloggning med kod"
+      address: "E-postadress:"
+      address_required: "En e-postadress krävs."
+      code: "Klistra in den sexsiffriga koden från e-postmeddelandet:"
+      code_format: "Ange alla sex siffror från e-postmeddelandet."
+      unavailable: "Inloggning med e-postkod kan vara inaktiverad på det här forumet"
+      request: "Begär e-postkod"
+      verify: "Verifiera e-postkod"
+      rejected: "Discourse avvisade inloggningen. Kontrollera koden eller logga in i en webbläsare."
+      browser: "Fortsätt logga in i webbläsaren."
+      no_session: "Discourse startade ingen inloggad session."
   ui:
     headers:
       topic: "Ämne"

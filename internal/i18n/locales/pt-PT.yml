@@ -30,6 +30,19 @@ pt-PT:
     errors:
       missing_url: "discourse_url ausente."
       login_failed: "Falha no início de sessão."
+    email_login:
+      help: "Iniciar sessão com um código enviado por e-mail"
+      email_help: "Endereço de e-mail para iniciar sessão por código"
+      address: "Endereço de e-mail:"
+      address_required: "É necessário um endereço de e-mail."
+      code: "Cole o código de seis dígitos recebido por e-mail:"
+      code_format: "Introduza os seis dígitos do e-mail."
+      unavailable: "O início de sessão por código de e-mail pode estar desativado neste fórum"
+      request: "Pedir código por e-mail"
+      verify: "Verificar código recebido por e-mail"
+      rejected: "O Discourse recusou o início de sessão. Verifique o código ou inicie sessão no navegador."
+      browser: "Continue a iniciar sessão no navegador."
+      no_session: "O Discourse não estabeleceu uma sessão autenticada."
   ui:
     headers:
       topic: "Tópico"

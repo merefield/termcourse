@@ -30,6 +30,19 @@ zh-Hans:
     errors:
       missing_url: "缺少 discourse_url。"
       login_failed: "登录失败。"
+    email_login:
+      help: "使用电子邮件发送的验证码登录"
+      email_help: "用于验证码登录的电子邮件地址"
+      address: "电子邮件地址："
+      address_required: "请输入电子邮件地址。"
+      code: "粘贴邮件中的六位数验证码："
+      code_format: "请输入邮件中完整的六位数验证码。"
+      unavailable: "此论坛可能已关闭邮件验证码登录"
+      request: "请求邮件验证码"
+      verify: "验证邮件验证码"
+      rejected: "Discourse 拒绝了登录。请检查验证码，或在浏览器中登录。"
+      browser: "请在浏览器中继续登录。"
+      no_session: "Discourse 未建立已登录的会话。"
   ui:
     headers:
       topic: "话题"

@@ -30,6 +30,19 @@ en:
     errors:
       missing_url: "Missing discourse_url."
       login_failed: "Login failed."
+    email_login:
+      help: "Sign in with a code sent by email"
+      email_help: "Email address for code sign-in"
+      address: "Email address:"
+      address_required: "An email address is required."
+      code: "Paste the six-digit code from your email:"
+      code_format: "Enter all six digits from the email."
+      unavailable: "Email-code sign-in may be disabled on this forum"
+      request: "Request email code"
+      verify: "Verify email code"
+      rejected: "Discourse rejected the sign-in. Check the code or sign in in a browser."
+      browser: "Continue sign-in in your browser."
+      no_session: "Discourse did not establish a signed-in session."
   ui:
     headers:
       topic: "Topic"

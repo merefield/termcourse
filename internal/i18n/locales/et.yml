@@ -30,6 +30,19 @@ et:
     errors:
       missing_url: "discourse_url puudub."
       login_failed: "Sisselogimine ebaõnnestus."
+    email_login:
+      help: "Logi sisse e-postiga saadetud koodiga"
+      email_help: "E-posti aadress koodiga sisselogimiseks"
+      address: "E-posti aadress:"
+      address_required: "E-posti aadress on nõutav."
+      code: "Kleebi e-kirjast kuuekohaline kood:"
+      code_format: "Sisesta kõik kuus numbrit e-kirjast."
+      unavailable: "E-posti koodiga sisselogimine võib selles foorumis olla keelatud"
+      request: "Küsi e-posti koodi"
+      verify: "Kontrolli e-posti koodi"
+      rejected: "Discourse lükkas sisselogimise tagasi. Kontrolli koodi või logi sisse brauseris."
+      browser: "Jätka sisselogimist brauseris."
+      no_session: "Discourse ei loonud sisselogitud seanssi."
   ui:
     headers:
       topic: "Teema"

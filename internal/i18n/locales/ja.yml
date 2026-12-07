@@ -30,6 +30,19 @@ ja:
     errors:
       missing_url: "discourse_url が指定されていません。"
       login_failed: "ログインに失敗しました。"
+    email_login:
+      help: "メールで届くコードでログイン"
+      email_help: "コードでログインするためのメールアドレス"
+      address: "メールアドレス："
+      address_required: "メールアドレスを入力してください。"
+      code: "メールで届いた6桁のコードを貼り付けてください："
+      code_format: "メールのコードを6桁すべて入力してください。"
+      unavailable: "このフォーラムではメールコードによるログインが無効になっている可能性があります"
+      request: "メールでコードをリクエスト"
+      verify: "メールコードを確認"
+      rejected: "Discourse がログインを拒否しました。コードを確認するか、ブラウザーでログインしてください。"
+      browser: "ブラウザーでログインを続けてください。"
+      no_session: "Discourse でログインセッションが確立されませんでした。"
   ui:
     headers:
       topic: "トピック"

@@ -30,6 +30,19 @@ es:
     errors:
       missing_url: "Falta discourse_url."
       login_failed: "Error de inicio de sesión."
+    email_login:
+      help: "Iniciar sesión con un código enviado por correo electrónico"
+      email_help: "Dirección de correo para iniciar sesión con código"
+      address: "Dirección de correo electrónico:"
+      address_required: "Se necesita una dirección de correo electrónico."
+      code: "Pega el código de seis dígitos del correo:"
+      code_format: "Introduce los seis dígitos del correo."
+      unavailable: "Es posible que este foro tenga desactivado el acceso por código de correo"
+      request: "Solicitar código por correo"
+      verify: "Verificar código recibido por correo"
+      rejected: "Discourse ha rechazado el inicio de sesión. Comprueba el código o inicia sesión en un navegador."
+      browser: "Continúa el inicio de sesión en el navegador."
+      no_session: "Discourse no ha abierto una sesión autenticada."
   ui:
     headers:
       topic: "Tema"

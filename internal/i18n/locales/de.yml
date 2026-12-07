@@ -30,6 +30,19 @@ de:
     errors:
       missing_url: "discourse_url fehlt."
       login_failed: "Anmeldung fehlgeschlagen."
+    email_login:
+      help: "Mit einem per E-Mail gesendeten Code anmelden"
+      email_help: "E-Mail-Adresse für die Anmeldung per Code"
+      address: "E-Mail-Adresse:"
+      address_required: "Eine E-Mail-Adresse ist erforderlich."
+      code: "Füge den sechsstelligen Code aus deiner E-Mail ein:"
+      code_format: "Gib alle sechs Ziffern aus der E-Mail ein."
+      unavailable: "Die Anmeldung per E-Mail-Code ist in diesem Forum möglicherweise deaktiviert"
+      request: "E-Mail-Code anfordern"
+      verify: "E-Mail-Code prüfen"
+      rejected: "Discourse hat die Anmeldung abgelehnt. Prüfe den Code oder melde dich im Browser an."
+      browser: "Setze die Anmeldung im Browser fort."
+      no_session: "Discourse hat keine angemeldete Sitzung erstellt."
   ui:
     headers:
       topic: "Thema"
