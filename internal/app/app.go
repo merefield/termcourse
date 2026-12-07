@@ -115,13 +115,6 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 			record(stage, discourse.AuthErrorSummary(err))
 		}
 	}
-	recordResponse := func(stage string, login discourse.JSON) {
-		if status := discourse.Int(login["__http_status"]); status >= 300 && status <= 599 {
-			record(stage, fmt.Sprintf("HTTP %d", status))
-		} else if login["error"] != nil || login["errors"] != nil {
-			record(stage, "server returned an error response")
-		}
-	}
 	tryLogin := func(stage, mfaStage, currentStage string) {
 		candidate, createErr := discourse.NewClient(baseURL, "", "")
 		if createErr != nil {
@@ -149,7 +142,10 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 				return
 			}
 		}
-		recordResponse(loginStage, login)
+		if detail := discourse.LoginResponseSummary(login); detail != "" {
+			record(loginStage, detail)
+			return
+		}
 		currentData, currentErr := candidate.CurrentUser()
 		if currentErr != nil {
 			recordError(currentStage, currentErr)
