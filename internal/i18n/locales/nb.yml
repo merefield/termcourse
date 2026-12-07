@@ -30,6 +30,19 @@ nb:
     errors:
       missing_url: "discourse_url mangler."
       login_failed: "Innlogging mislyktes."
+    email_login:
+      help: "Logg inn med en kode sendt på e-post"
+      email_help: "E-postadresse for innlogging med kode"
+      address: "E-postadresse:"
+      address_required: "En e-postadresse er påkrevd."
+      code: "Lim inn den sekssifrede koden fra e-posten:"
+      code_format: "Skriv inn alle seks sifrene fra e-posten."
+      unavailable: "Innlogging med e-postkode kan være deaktivert på dette forumet"
+      request: "Be om e-postkode"
+      verify: "Bekreft e-postkode"
+      rejected: "Discourse avviste innloggingen. Kontroller koden eller logg inn i en nettleser."
+      browser: "Fortsett innloggingen i nettleseren."
+      no_session: "Discourse opprettet ingen innlogget økt."
   ui:
     headers:
       topic: "Emne"

@@ -1,14 +1,12 @@
 package app
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"os"
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/x/term"
 	"github.com/merefield/termcourse"
 	"github.com/merefield/termcourse/internal/config"
 	"github.com/merefield/termcourse/internal/discourse"
@@ -20,11 +18,13 @@ import (
 type cliOptions struct {
 	apiKey, apiUsername string
 	username, password  string
+	email               string
 	theme, themeFile    string
 	lang, command       string
 	baseURL             string
 	help, version       bool
 	anonymous           bool
+	emailCode           bool
 }
 
 func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
@@ -91,13 +91,18 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 	credentials := config.LoadSiteCredentials(baseURL)
 	username := first(options.username, credentials.Username, os.Getenv("DISCOURSE_USERNAME"))
 	password := first(options.password, credentials.Password, os.Getenv("DISCOURSE_PASSWORD"))
+	email := strings.TrimSpace(first(options.email, credentials.Email, os.Getenv("DISCOURSE_EMAIL")))
+	authMode := credentials.Auth
+	if options.emailCode || options.email != "" || (authMode == "" && email != "") {
+		authMode = "email_code"
+	}
 	apiKey := first(options.apiKey, credentials.APIKey, os.Getenv("DISCOURSE_API_KEY"))
 	apiUsername := first(options.apiUsername, credentials.APIUsername, os.Getenv("DISCOURSE_API_USERNAME"))
 	haveLoginPair := username != "" && password != ""
 	haveAPIPair := apiKey != "" && apiUsername != ""
 	debug := os.Getenv("TERMCOURSE_HTTP_DEBUG") == "1"
 
-	if credentials.Auth == "login" && (username == "" || password == "") {
+	if authMode == "login" && (username == "" || password == "") {
 		username, password = promptMissingLogin(stdin, stdout, locale, username, password)
 		haveLoginPair = username != "" && password != ""
 	}
@@ -130,12 +135,13 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 		loginStage := stage
 		if mfaRequired(login) {
 			loginStage = mfaStage
-			methodID := chooseMFAMethod(login, stdin, stdout, locale)
-			label := "cli.auth.two_factor"
-			if methodID == 2 {
-				label = "cli.auth.backup_code"
+			code, methodID := promptSecondFactor(login, stdout, locale, func(label string, echo promptEcho) string {
+				return prompt(stdin, stdout, label, echo)
+			})
+			if code == "" {
+				record(loginStage, "no second-factor code entered")
+				return
 			}
-			code := prompt(stdin, stdout, i18n.Tr(locale, label), false)
 			login, loginErr = candidate.Login(username, password, code, methodID)
 			if loginErr != nil {
 				recordError(loginStage, loginErr)
@@ -159,11 +165,25 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 		}
 	}
 	order := []string{"login", "api"}
-	if credentials.Auth == "login" || credentials.Auth == "api" {
-		order = []string{credentials.Auth}
+	if authMode == "login" || authMode == "api" || authMode == "email_code" {
+		order = []string{authMode}
 	}
 	for _, method := range order {
 		switch method {
+		case "email_code":
+			candidate, createErr := discourse.NewClient(baseURL, "", "")
+			if createErr != nil {
+				recordError("email-code client", createErr)
+				continue
+			}
+			candidate.SetDebug(debug)
+			currentData, loginErr := signInWithEmailCode(candidate, stdin, stdout, locale, email)
+			if loginErr != nil {
+				authDiagnostics = append(authDiagnostics, loginErr.Error())
+				continue
+			}
+			client, current, enableLive = candidate, currentData, true
+			loggedInUsername = discourse.String(discourse.Map(current["current_user"])["username"])
 		case "login":
 			if username == "" || password == "" {
 				continue
@@ -195,17 +215,18 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 		}
 	}
 
-	if client == nil && !haveLoginPair && !haveAPIPair && credentials.Auth != "api" {
+	if client == nil && !haveLoginPair && !haveAPIPair && authMode != "api" && authMode != "email_code" {
 		username, password = promptMissingLogin(stdin, stdout, locale, username, password)
 		if username != "" && password != "" {
 			tryLogin("interactive login", "interactive second-factor login", "interactive current-user check")
 		}
 	}
 	if client == nil {
-		if username == "" || password == "" {
+		if authMode != "email_code" && (username == "" || password == "") {
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.auth.missing"))
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.auth.api"))
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.auth.login"))
+			fmt.Fprintln(stderr, "--email-code", i18n.Tr(locale, "cli.email_login.help"))
 		} else {
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.errors.login_failed"))
 		}
@@ -252,6 +273,10 @@ func parseArgs(argv []string) (cliOptions, error) {
 			result.anonymous = true
 			continue
 		}
+		if arg == "--email-code" {
+			result.emailCode = true
+			continue
+		}
 		if arg == "--version" {
 			result.version = true
 			continue
@@ -293,6 +318,8 @@ func parseArgs(argv []string) (cliOptions, error) {
 			result.username = value
 		case "--password":
 			result.password = value
+		case "--email":
+			result.email = value
 		case "--theme":
 			result.theme = value
 		case "--theme-file":
@@ -311,6 +338,7 @@ func printHelp(out io.Writer, locale string) {
 	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage_themes"))
 	options := [][2]string{
 		{"-a, --anon, --anonymous", "cli.help.anonymous"},
+		{"--email-code", "cli.email_login.help"}, {"--email ADDRESS", "cli.email_login.email_help"},
 		{"--api-key KEY", "cli.help.api_key"}, {"--api-username USER", "cli.help.api_username"},
 		{"--username USER", "cli.help.username"}, {"--password PASS", "cli.help.password"},
 		{"--theme NAME", "cli.help.theme"}, {"--theme-file PATH", "cli.help.theme_file"},
@@ -324,6 +352,7 @@ func printHelp(out io.Writer, locale string) {
 	env := [][2]string{
 		{"DISCOURSE_USERNAME", "Username or email for password login."},
 		{"DISCOURSE_PASSWORD", "Password for password login."},
+		{"DISCOURSE_EMAIL", i18n.Tr(locale, "cli.email_login.email_help")},
 		{"DISCOURSE_API_KEY", "API key for API auth fallback."},
 		{"DISCOURSE_API_USERNAME", "Username tied to DISCOURSE_API_KEY."},
 		{"TERMCOURSE_CREDENTIALS_FILE", "Credentials YAML path."},
@@ -355,24 +384,12 @@ func printHelp(out io.Writer, locale string) {
 
 func promptMissingLogin(in *os.File, out io.Writer, locale, username, password string) (string, string) {
 	if username == "" {
-		username = prompt(in, out, i18n.Tr(locale, "cli.auth.username"), false)
+		username = prompt(in, out, i18n.Tr(locale, "cli.auth.username"), promptPlain)
 	}
 	if password == "" {
-		password = prompt(in, out, i18n.Tr(locale, "cli.auth.password"), true)
+		password = prompt(in, out, i18n.Tr(locale, "cli.auth.password"), promptHidden)
 	}
 	return strings.TrimSpace(username), password
-}
-
-func prompt(in *os.File, out io.Writer, label string, masked bool) string {
-	fmt.Fprint(out, label, " ")
-	if masked && term.IsTerminal(in.Fd()) {
-		value, _ := term.ReadPassword(in.Fd())
-		fmt.Fprintln(out)
-		return strings.TrimSpace(string(value))
-	}
-	reader := bufio.NewReader(in)
-	value, _ := reader.ReadString('\n')
-	return strings.TrimSpace(value)
 }
 
 func mfaRequired(login discourse.JSON) bool {
@@ -409,11 +426,25 @@ func mfaRequired(login discourse.JSON) bool {
 	return strings.Contains(message, "second factor") || strings.Contains(message, "two factor")
 }
 
-func chooseMFAMethod(login discourse.JSON, in *os.File, out io.Writer, locale string) int {
+func promptSecondFactor(login discourse.JSON, out io.Writer, locale string, ask func(string, promptEcho) string) (string, int) {
+	method := chooseMFAMethod(login, out, locale, ask)
+	label := "cli.auth.two_factor"
+	echo := promptHidden
+	if method == 1 {
+		echo = promptDots
+	}
+	if method == 2 {
+		label = "cli.auth.backup_code"
+	}
+	return ask(i18n.Tr(locale, label), echo), method
+}
+
+func chooseMFAMethod(login discourse.JSON, out io.Writer, locale string, ask func(string, promptEcho) string) int {
 	if methods := discourse.Slice(login["second_factor_methods"]); len(methods) > 0 {
 		return discourse.Int(methods[0])
 	}
-	totp, backup := discourse.Bool(login["totp_enabled"]), discourse.Bool(login["backup_enabled"])
+	totp := discourse.Bool(login["totp_enabled"])
+	backup := discourse.Bool(login["backup_enabled"]) || discourse.Bool(login["backup_codes_enabled"])
 	if totp && !backup {
 		return 1
 	}
@@ -422,7 +453,7 @@ func chooseMFAMethod(login discourse.JSON, in *os.File, out io.Writer, locale st
 	}
 	if totp && backup {
 		fmt.Fprintf(out, "%s\n  1. %s\n  2. %s\n", i18n.Tr(locale, "cli.auth.choose_2fa"), i18n.Tr(locale, "cli.auth.totp"), i18n.Tr(locale, "cli.auth.backup"))
-		value := prompt(in, out, ">", false)
+		value := ask(">", promptPlain)
 		if number, _ := strconv.Atoi(value); number == 2 {
 			return 2
 		}

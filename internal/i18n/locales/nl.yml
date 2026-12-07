@@ -30,6 +30,19 @@ nl:
     errors:
       missing_url: "discourse_url ontbreekt."
       login_failed: "Aanmelden mislukt."
+    email_login:
+      help: "Aanmelden met een code per e-mail"
+      email_help: "E-mailadres voor aanmelden met een code"
+      address: "E-mailadres:"
+      address_required: "Een e-mailadres is vereist."
+      code: "Plak de zescijferige code uit je e-mail:"
+      code_format: "Voer alle zes cijfers uit de e-mail in."
+      unavailable: "Aanmelden met een e-mailcode is mogelijk uitgeschakeld op dit forum"
+      request: "E-mailcode aanvragen"
+      verify: "E-mailcode verifiëren"
+      rejected: "Discourse heeft de aanmelding geweigerd. Controleer de code of meld je aan in een browser."
+      browser: "Ga verder met aanmelden in je browser."
+      no_session: "Discourse heeft geen aangemelde sessie ingesteld."
   ui:
     headers:
       topic: "Onderwerp"

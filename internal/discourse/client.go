@@ -379,6 +379,8 @@ func AuthErrorSummary(err error) string {
 		return csrfErr.Error()
 	case errors.Is(err, errCSRFMissing):
 		return "CSRF token missing"
+	case errors.Is(err, errEmailLoginChallenge):
+		return errEmailLoginChallenge.Error()
 	case errors.As(err, &httpErr):
 		return fmt.Sprintf("HTTP %d", httpErr.Status)
 	case errors.As(err, &dnsErr):
@@ -634,8 +636,10 @@ func (c *Client) perform(method, path string, payload JSON) (*http.Response, err
 }
 
 func (c *Client) performWithAccept(method, path string, payload JSON, accept string) (*http.Response, error) {
+	emailCodePost := method == http.MethodPost && (path == emailLoginRequestPath || path == emailLoginVerifyPath)
 	authRequest := path == "/session/csrf.json" || path == "/session.json" ||
-		path == "/session/current.json" || (path == "/" && accept == "text/html")
+		path == "/session/current.json" || (path == "/" && accept == "text/html") ||
+		path == emailLoginChallengePath || emailCodePost
 	target, err := c.resolve(path)
 	if err != nil {
 		return nil, err
@@ -648,7 +652,12 @@ func (c *Client) performWithAccept(method, path string, payload JSON, accept str
 		}
 	}
 	var lastErr error
-	for attempt := 0; attempt < 3; attempt++ {
+	attempts := 3
+	if emailCodePost {
+		// The request can send an email or consume a code even if the response is lost.
+		attempts = 1
+	}
+	for attempt := 0; attempt < attempts; attempt++ {
 		var reader io.Reader
 		if body != nil {
 			reader = bytes.NewReader(body)
@@ -702,15 +711,16 @@ func (c *Client) performWithAccept(method, path string, payload JSON, accept str
 		}
 		lastErr = requestErr
 		c.log("http_error method=%s path=%s error=%T ms=%.1f", method, path, requestErr, time.Since(started).Seconds()*1000)
+		if attempt+1 == attempts {
+			break
+		}
 		if attempt == 0 && !ipv4 && retryableNetworkError(requestErr) {
 			c.mu.Lock()
 			c.preferIPv4 = true
 			c.mu.Unlock()
 			continue
 		}
-		if attempt < 2 {
-			time.Sleep(time.Duration(100*(1<<attempt)) * time.Millisecond)
-		}
+		time.Sleep(time.Duration(100*(1<<attempt)) * time.Millisecond)
 	}
 	return nil, lastErr
 }

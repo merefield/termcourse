@@ -30,6 +30,19 @@ it:
     errors:
       missing_url: "discourse_url mancante."
       login_failed: "Accesso non riuscito."
+    email_login:
+      help: "Accedi con un codice inviato per email"
+      email_help: "Indirizzo email per l’accesso con codice"
+      address: "Indirizzo email:"
+      address_required: "È richiesto un indirizzo email."
+      code: "Incolla il codice di sei cifre ricevuto per email:"
+      code_format: "Inserisci tutte e sei le cifre dell’email."
+      unavailable: "L’accesso con codice via email potrebbe essere disabilitato in questo forum"
+      request: "Richiedi codice via email"
+      verify: "Verifica codice ricevuto via email"
+      rejected: "Discourse ha rifiutato l’accesso. Controlla il codice o accedi da un browser."
+      browser: "Continua l’accesso nel browser."
+      no_session: "Discourse non ha aperto una sessione autenticata."
   ui:
     headers:
       topic: "Argomento"

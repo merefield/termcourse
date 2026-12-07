@@ -23,6 +23,7 @@ Termcourse is a Go 1.27.4 terminal UI for browsing and posting to Discourse foru
 - Theme-colored folder rails and responsive, clickable footer controls for screen-specific hotkeys, with pointer-hover highlighting and the active theme anchored at bottom right.
 - Mouse-clickable tabs, footer controls, and rows plus wheel scrolling, with keyboard navigation retained throughout.
 - Cookie login with username/password, TOTP, or backup codes.
+- Passwordless cookie login with a one-time code sent by email.
 - API-key fallback for sites where browser login is unsuitable.
 - MessageBus list/topic updates, notification and PM badges, resume positions, and watchdog recovery for cookie sessions.
 - Inline multiline composer with cursor movement, line breaks, character validation, submit/cancel controls.
@@ -145,7 +146,22 @@ DISCOURSE_PASSWORD="your_password" \
 termcourse --theme slate --lang fr https://your.discourse.host
 ```
 
-API-key login (HTTP features only):
+### Sign in with an emailed code
+
+On forums that enable local login via code, run `termcourse --email-code forum.example`. Enter your account email address, then paste the six-digit code from your inbox and press Enter. Termcourse will also prompt for TOTP or a backup code if the forum requests it. Email and authenticator code prompts display a dot for each digit. Password and backup code prompts hide all input.
+
+Provide the address with `--email you@example.com`, set `DISCOURSE_EMAIL` in `.env`, or configure it for a forum in `credentials.yml`:
+
+```yaml
+sites:
+  forum.example:
+    auth: email_code
+    email: you@example.com
+```
+
+Use `email_env` with an environment variable name to look up a forum’s address. A forum entry with `auth: email_code` prompts for the address whenever no configured address is available.
+
+### API-key login
 
 ```sh
 DISCOURSE_API_KEY="your_key" \
@@ -160,7 +176,7 @@ termcourse themes
 termcourse themes hacker
 ```
 
-A local `.env` is loaded automatically. CLI credentials override host credentials from YAML, which override generic environment variables. If both login and API pairs exist, login is tried first unless the host entry selects `auth: api`.
+A local `.env` is loaded automatically. CLI credentials override host credentials from YAML, which override generic environment variables. Choose email-code sign-in with `--email-code`, `--email`, or a host entry with `auth: email_code`. A configured email address selects code sign-in when there is no host authentication mode. If both password and API pairs exist, password login is tried first unless the host entry selects `auth: api`.
 
 For contributors, `make check` runs formatting validation, vet, race-enabled Go tests, installer integration tests, and a local build.
 
@@ -268,6 +284,7 @@ Use `TERMCOURSE_IMAGE_PROTOCOL=kitty` to force Kitty or `TERMCOURSE_IMAGE_PROTOC
 | Variable | Purpose |
 | --- | --- |
 | `DISCOURSE_USERNAME`, `DISCOURSE_PASSWORD` | Cookie login credentials. |
+| `DISCOURSE_EMAIL` | Default email address for email-code sign-in. |
 | `DISCOURSE_API_KEY`, `DISCOURSE_API_USERNAME` | API authentication fallback. |
 | `TERMCOURSE_CREDENTIALS_FILE` | Credentials YAML override. |
 | `TERMCOURSE_THEME`, `TERMCOURSE_THEME_FILE` | Theme name/file; overridden by `--theme` and `--theme-file`. |
@@ -332,7 +349,7 @@ Notifications and search use arrows, Enter to open, Escape to return, and `q` to
 
 ## Authentication notes
 
-Realtime updates require a browser-style cookie session, so they are enabled after username/password login. API-key mode retains all HTTP operations but intentionally does not create a realtime session. Login auth follows Discourse's CSRF/cookie flow and prompts for TOTP or backup codes when the server requests a second factor.
+Realtime updates use the cookie session established by password or email-code login. API-key mode supports HTTP features. Both cookie login flows prompt for TOTP or backup codes when the server requests a second factor.
 
 ## Rate limits and diagnostics
 

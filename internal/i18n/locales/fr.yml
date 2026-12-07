@@ -30,6 +30,19 @@ fr:
     errors:
       missing_url: "discourse_url manquant."
       login_failed: "Échec de la connexion."
+    email_login:
+      help: "Se connecter avec un code envoyé par e-mail"
+      email_help: "Adresse e-mail pour la connexion par code"
+      address: "Adresse e-mail :"
+      address_required: "Une adresse e-mail est requise."
+      code: "Collez le code à six chiffres reçu par e-mail :"
+      code_format: "Saisissez les six chiffres reçus par e-mail."
+      unavailable: "La connexion par code envoyé par e-mail est peut-être désactivée sur ce forum"
+      request: "Demander un code par e-mail"
+      verify: "Vérifier le code reçu par e-mail"
+      rejected: "Discourse a refusé la connexion. Vérifiez le code ou connectez-vous dans un navigateur."
+      browser: "Poursuivez la connexion dans votre navigateur."
+      no_session: "Discourse n’a pas ouvert de session authentifiée."
   ui:
     headers:
       topic: "Sujet"

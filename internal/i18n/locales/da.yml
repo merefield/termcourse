@@ -30,6 +30,19 @@ da:
     errors:
       missing_url: "discourse_url mangler."
       login_failed: "Login mislykkedes."
+    email_login:
+      help: "Log ind med en kode sendt via e-mail"
+      email_help: "E-mailadresse til login med kode"
+      address: "E-mailadresse:"
+      address_required: "En e-mailadresse er påkrævet."
+      code: "Indsæt den sekscifrede kode fra din e-mail:"
+      code_format: "Indtast alle seks cifre fra e-mailen."
+      unavailable: "Login med e-mailkode kan være deaktiveret på dette forum"
+      request: "Anmod om en e-mailkode"
+      verify: "Bekræft e-mailkoden"
+      rejected: "Discourse afviste loginforsøget. Kontrollér koden, eller log ind i en browser."
+      browser: "Fortsæt med at logge ind i din browser."
+      no_session: "Discourse oprettede ingen godkendt session."
   ui:
     headers:
       topic: "Emne"

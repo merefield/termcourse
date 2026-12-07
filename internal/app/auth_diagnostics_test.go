@@ -40,7 +40,7 @@ func TestAuthenticationFailureDiagnostics(t *testing.T) {
 		{"interactive MFA invalid JSON", 200, `<html>secret-marker</html>`, 200, []string{"interactive second-factor login: invalid JSON response"}, true, false, true, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, key := range []string{"DISCOURSE_USERNAME", "DISCOURSE_PASSWORD", "DISCOURSE_API_KEY", "DISCOURSE_API_USERNAME", "TERMCOURSE_THEME", "TERMCOURSE_THEME_FILE", "TERMCOURSE_HTTP_DEBUG"} {
+			for _, key := range []string{"DISCOURSE_USERNAME", "DISCOURSE_PASSWORD", "DISCOURSE_EMAIL", "DISCOURSE_API_KEY", "DISCOURSE_API_USERNAME", "TERMCOURSE_THEME", "TERMCOURSE_THEME_FILE", "TERMCOURSE_HTTP_DEBUG"} {
 				t.Setenv(key, "")
 			}
 			t.Setenv("TERMCOURSE_CREDENTIALS_FILE", filepath.Join(t.TempDir(), "missing.yml"))
