@@ -1,14 +1,12 @@
 package app
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"os"
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/x/term"
 	"github.com/merefield/termcourse"
 	"github.com/merefield/termcourse/internal/config"
 	"github.com/merefield/termcourse/internal/discourse"
@@ -137,9 +135,13 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 		loginStage := stage
 		if mfaRequired(login) {
 			loginStage = mfaStage
-			code, methodID := promptSecondFactor(login, stdout, locale, func(label string, masked bool) string {
-				return prompt(stdin, stdout, label, masked)
+			code, methodID := promptSecondFactor(login, stdout, locale, func(label string, echo promptEcho) string {
+				return prompt(stdin, stdout, label, echo)
 			})
+			if code == "" {
+				record(loginStage, "no second-factor code entered")
+				return
+			}
 			login, loginErr = candidate.Login(username, password, code, methodID)
 			if loginErr != nil {
 				recordError(loginStage, loginErr)
@@ -382,27 +384,12 @@ func printHelp(out io.Writer, locale string) {
 
 func promptMissingLogin(in *os.File, out io.Writer, locale, username, password string) (string, string) {
 	if username == "" {
-		username = prompt(in, out, i18n.Tr(locale, "cli.auth.username"), false)
+		username = prompt(in, out, i18n.Tr(locale, "cli.auth.username"), promptPlain)
 	}
 	if password == "" {
-		password = prompt(in, out, i18n.Tr(locale, "cli.auth.password"), true)
+		password = prompt(in, out, i18n.Tr(locale, "cli.auth.password"), promptHidden)
 	}
 	return strings.TrimSpace(username), password
-}
-
-func prompt(in *os.File, out io.Writer, label string, masked bool) string {
-	return readPrompt(in, bufio.NewReader(in), out, label, masked)
-}
-
-func readPrompt(in *os.File, reader *bufio.Reader, out io.Writer, label string, masked bool) string {
-	fmt.Fprint(out, label, " ")
-	if masked && term.IsTerminal(in.Fd()) {
-		value, _ := term.ReadPassword(in.Fd())
-		fmt.Fprintln(out)
-		return strings.TrimSpace(string(value))
-	}
-	value, _ := reader.ReadString('\n')
-	return strings.TrimSpace(value)
 }
 
 func mfaRequired(login discourse.JSON) bool {
@@ -439,16 +426,20 @@ func mfaRequired(login discourse.JSON) bool {
 	return strings.Contains(message, "second factor") || strings.Contains(message, "two factor")
 }
 
-func promptSecondFactor(login discourse.JSON, out io.Writer, locale string, ask func(string, bool) string) (string, int) {
+func promptSecondFactor(login discourse.JSON, out io.Writer, locale string, ask func(string, promptEcho) string) (string, int) {
 	method := chooseMFAMethod(login, out, locale, ask)
 	label := "cli.auth.two_factor"
+	echo := promptHidden
+	if method == 1 {
+		echo = promptDots
+	}
 	if method == 2 {
 		label = "cli.auth.backup_code"
 	}
-	return ask(i18n.Tr(locale, label), false), method
+	return ask(i18n.Tr(locale, label), echo), method
 }
 
-func chooseMFAMethod(login discourse.JSON, out io.Writer, locale string, ask func(string, bool) string) int {
+func chooseMFAMethod(login discourse.JSON, out io.Writer, locale string, ask func(string, promptEcho) string) int {
 	if methods := discourse.Slice(login["second_factor_methods"]); len(methods) > 0 {
 		return discourse.Int(methods[0])
 	}
@@ -462,7 +453,7 @@ func chooseMFAMethod(login discourse.JSON, out io.Writer, locale string, ask fun
 	}
 	if totp && backup {
 		fmt.Fprintf(out, "%s\n  1. %s\n  2. %s\n", i18n.Tr(locale, "cli.auth.choose_2fa"), i18n.Tr(locale, "cli.auth.totp"), i18n.Tr(locale, "cli.auth.backup"))
-		value := ask(">", false)
+		value := ask(">", promptPlain)
 		if number, _ := strconv.Atoi(value); number == 2 {
 			return 2
 		}

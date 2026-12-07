@@ -15,13 +15,13 @@ import (
 
 func signInWithEmailCode(client *discourse.Client, in *os.File, out io.Writer, locale, email string) (discourse.JSON, error) {
 	reader := bufio.NewReader(in)
-	ask := func(label string, masked bool) string { return readPrompt(in, reader, out, label, masked) }
+	ask := func(label string, echo promptEcho) string { return readPrompt(in, reader, out, label, echo) }
 	authError := func(key string) error { return errors.New(i18n.Tr(locale, "cli.email_login."+key)) }
 	stageError := func(key string, err error) error {
 		return fmt.Errorf("%s: %s", i18n.Tr(locale, "cli.email_login."+key), discourse.AuthErrorSummary(err))
 	}
 	if email == "" {
-		email = ask(i18n.Tr(locale, "cli.email_login.address"), false)
+		email = ask(i18n.Tr(locale, "cli.email_login.address"), promptPlain)
 	}
 	if email == "" {
 		return nil, authError("address_required")
@@ -38,7 +38,7 @@ func signInWithEmailCode(client *discourse.Client, in *os.File, out io.Writer, l
 		return nil, authError("unavailable")
 	}
 
-	code := ask(i18n.Tr(locale, "cli.email_login.code"), true)
+	code := ask(i18n.Tr(locale, "cli.email_login.code"), promptDots)
 	if len(code) != 6 || strings.Trim(code, "0123456789") != "" {
 		return nil, authError("code_format")
 	}

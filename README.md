@@ -148,7 +148,7 @@ termcourse --theme slate --lang fr https://your.discourse.host
 
 ### Sign in with an emailed code
 
-On forums that enable local login via code, run `termcourse --email-code forum.example`. Enter your account email address, then paste the six-digit code from your inbox and press Enter. Termcourse will also prompt for TOTP or a backup code if the forum requests it.
+On forums that enable local login via code, run `termcourse --email-code forum.example`. Enter your account email address, then paste the six-digit code from your inbox and press Enter. Termcourse will also prompt for TOTP or a backup code if the forum requests it. Email and authenticator code prompts display a dot for each digit. Password and backup code prompts hide all input.
 
 Provide the address with `--email you@example.com`, set `DISCOURSE_EMAIL` in `.env`, or configure it for a forum in `credentials.yml`:
 
