@@ -117,7 +117,7 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 	}
 	recordError := func(stage string, err error) {
 		if err != nil {
-			record(stage, discourse.AuthErrorSummary(err))
+			record(stage, authErrorDetail(locale, err))
 		}
 	}
 	tryLogin := func(stage, mfaStage, currentStage string) {
@@ -222,7 +222,7 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 		}
 	}
 	if client == nil {
-		if authMode != "email_code" && (username == "" || password == "") {
+		if len(authDiagnostics) == 0 && authMode != "email_code" && (username == "" || password == "") {
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.auth.missing"))
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.auth.api"))
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.auth.login"))

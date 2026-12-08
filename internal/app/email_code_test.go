@@ -178,3 +178,71 @@ func TestEmailCodeLoginUsesHostCredentials(t *testing.T) {
 		t.Fatalf("code sign-in status = %d, output = %q, error = %q", status, stdout.String(), stderr.String())
 	}
 }
+
+func TestEmailCodeLoginShowsRetryInformation(t *testing.T) {
+	const code = "001234"
+	const privateText = "private-marker"
+	for _, test := range []struct {
+		name, header, body, want string
+		verify                   bool
+	}{
+		{"retry header takes precedence", "90", `{"error_type":"rate_limit","extras":{"wait_seconds":12}}`, "Retry available in 1m ", false},
+		{"JSON retry fallback", "invalid", `{"error_type":"rate_limit","extras":{"wait_seconds":45}}`, "Retry available in 45s (at ", false},
+		{"JSON numeric time left", "", `{"extras":{"time_left":45}}`, "Retry available in 45s (at ", false},
+		{"no duration", "", `<html>private-marker</html>`, "The server did not provide a retry time.", false},
+		{"redacts free-form duration", "", `{"extras":{"time_left":"private-marker"}}`, "The server did not provide a retry time.", false},
+		{"code verification limit", "90", "", "Retry available in 1m ", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var deliveries, verifications atomic.Int32
+			rateLimit := func(w http.ResponseWriter) {
+				if test.header != "" {
+					w.Header().Set("Retry-After", test.header)
+				}
+				w.Header().Set("Discourse-Rate-Limit-Error-Code", privateText)
+				w.WriteHeader(http.StatusTooManyRequests)
+				io.WriteString(w, test.body)
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/session/csrf.json":
+					io.WriteString(w, `{"csrf":"csrf"}`)
+				case "/session/hp.json":
+					io.WriteString(w, `{"value":"value","challenge":"challenge"}`)
+				case "/session/login-code.json":
+					deliveries.Add(1)
+					if test.verify {
+						io.WriteString(w, `{"success":"OK"}`)
+					} else {
+						rateLimit(w)
+					}
+				case "/session/login-code/verify.json":
+					verifications.Add(1)
+					rateLimit(w)
+				default:
+					t.Errorf("unexpected request to %s", r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			var stdout, stderr bytes.Buffer
+			args := []string{"--email-code", "--email", "reader@example.com", "--lang", "en", server.URL}
+			status := Run(args, emailLoginInput(t, code+"\n"), &stdout, &stderr)
+			stage := "Request email code"
+			wantVerifications := int32(0)
+			if test.verify {
+				stage = "Verify email code"
+				wantVerifications = 1
+			}
+			diagnostic := stderr.String()
+			if status != 1 || !strings.Contains(diagnostic, stage+": HTTP 429\n"+test.want) ||
+				strings.Contains(diagnostic, privateText) || strings.Contains(diagnostic, code) {
+				t.Fatalf("code sign-in status = %d, diagnostic = %q, want %q", status, diagnostic, test.want)
+			}
+			if deliveries.Load() != 1 || verifications.Load() != wantVerifications ||
+				strings.Contains(stdout.String(), "Paste the six-digit code") != test.verify {
+				t.Fatalf("deliveries = %d, verifications = %d, prompts = %q", deliveries.Load(), verifications.Load(), stdout.String())
+			}
+		})
+	}
+}

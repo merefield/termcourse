@@ -18,7 +18,7 @@ func signInWithEmailCode(client *discourse.Client, in *os.File, out io.Writer, l
 	ask := func(label string, echo promptEcho) string { return readPrompt(in, reader, out, label, echo) }
 	authError := func(key string) error { return errors.New(i18n.Tr(locale, "cli.email_login."+key)) }
 	stageError := func(key string, err error) error {
-		return fmt.Errorf("%s: %s", i18n.Tr(locale, "cli.email_login."+key), discourse.AuthErrorSummary(err))
+		return fmt.Errorf("%s: %s", i18n.Tr(locale, "cli.email_login."+key), authErrorDetail(locale, err))
 	}
 	if email == "" {
 		email = ask(i18n.Tr(locale, "cli.email_login.address"), promptPlain)
