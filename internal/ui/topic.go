@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -124,7 +125,8 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 				}
 			}
 		}
-		u.renderTopic(topic, all, selected, scroll[selected], changed, origin)
+		viewport := u.renderTopic(topic, all, selected, scroll[selected], changed, origin)
+		scroll[selected] = viewport.start
 		key, readErr := u.readKey(u.tick)
 		if readErr != nil {
 			u.quitRequested = true
@@ -167,9 +169,9 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 		case "down", "wheeldown":
 			selected = min(selected+1, max(len(all)-1, 0))
 		case "right":
-			scroll[selected] += 3
+			scroll[selected] = min(viewport.start+viewport.step, viewport.maxStart)
 		case "left":
-			scroll[selected] = max(scroll[selected]-3, 0)
+			scroll[selected] = max(viewport.start-viewport.step, 0)
 		case "l":
 			if u.options.Anonymous {
 				continue
@@ -233,7 +235,7 @@ func (u *UI) topicLoop(topicID, selectedPostNumber int, back string) (quit bool,
 	}
 }
 
-func (u *UI) renderTopic(topic discourse.JSON, all []discourse.JSON, selected, scroll int, force bool, origin primaryTabID) {
+func (u *UI) renderTopic(topic discourse.JSON, all []discourse.JSON, selected, scroll int, force bool, origin primaryTabID) postViewport {
 	width, height := u.terminal.Size()
 	selectedPost := discourse.JSON(nil)
 	if selected >= 0 && selected < len(all) {
@@ -259,7 +261,7 @@ func (u *UI) renderTopic(topic discourse.JSON, all []discourse.JSON, selected, s
 	progress := u.progressFooter(current, total, width)
 	footerRows := len(progress) + 1
 	screen, pane := u.mainPane(header, width, height, footerRows)
-	body, rows := u.postListLines(all, selected, scroll, pane.height, max(pane.width, 1))
+	body, rows, viewport := u.postListLines(all, selected, scroll, pane.height, max(pane.width, 1))
 	u.drawMainPane(screen, pane, body)
 	for index, row := range rows[:min(pane.height, len(rows))] {
 		if row.postIndex < 0 {
@@ -283,6 +285,7 @@ func (u *UI) renderTopic(topic discourse.JSON, all []discourse.JSON, selected, s
 	u.placeControlsFooter(screen, controls, width)
 	u.renderer.SetProgress(current, total)
 	u.renderer.Render(screen, width, height, "topic-"+formatCount(topic["id"]), -1, -1, force)
+	return viewport
 }
 
 type topicPostRow struct {
@@ -291,69 +294,110 @@ type topicPostRow struct {
 	header     bool
 }
 
-func (u *UI) postListLines(all []discourse.JSON, selected, scroll, available, width int) ([]string, []topicPostRow) {
+type postViewport struct {
+	start, end, maxStart, step int
+	above, below               bool
+}
+
+func layoutPostViewport(lineCount, height, scroll int) postViewport {
+	maxStart := max(lineCount-height, 0)
+	showHints := maxStart > 0 && height >= 3
+	if showHints {
+		maxStart++ // The last page also has room for the top hint.
+	}
+	start := min(max(scroll, 0), maxStart)
+	above := showHints && start > 0
+	contentHeight := height
+	if above {
+		contentHeight--
+	}
+	below := showHints && start+contentHeight < lineCount
+	if below {
+		contentHeight--
+	}
+	step := min(3, height)
+	if showHints {
+		step = min(step, height-2)
+	}
+	return postViewport{
+		start: start, end: min(start+contentHeight, lineCount), maxStart: maxStart,
+		step: step, above: above, below: below,
+	}
+}
+
+func (u *UI) postListLines(all []discourse.JSON, selected, scroll, available, width int) ([]string, []topicPostRow, postViewport) {
+	if available <= 0 {
+		// Keep the scroll position while the terminal is too short to show posts.
+		return nil, nil, postViewport{start: scroll, maxStart: scroll}
+	}
 	if len(all) == 0 {
-		return []string{u.t("ui.empty.posts")}, []topicPostRow{{postIndex: -1}}
+		return []string{u.t("ui.empty.posts")}, []topicPostRow{{postIndex: -1}}, postViewport{}
 	}
 	selectedBlock, previewLines := u.postBlockWithPreview(all[selected], true, width)
-	maxSelected := min(max(int(float64(available)*0.6), 6), len(selectedBlock))
-	maxScroll := max(len(selectedBlock)-maxSelected, 0)
-	scroll = min(max(scroll, 0), maxScroll)
-	selectedBlock = selectedBlock[scroll:min(scroll+maxSelected, len(selectedBlock))]
-	if scroll > 0 && len(selectedBlock) > 0 {
-		selectedBlock[0] = u.t("ui.scroll.more_above")
+	selectedHeight := min(available, len(selectedBlock))
+	previewHeight := available
+	if len(selectedBlock) > available {
+		// Keep each immediate neighbour's header and separator where they fit,
+		// leaving at least four rows for scrolling through the expanded post.
+		const minExpandedRows = 4
+		previewHeight = 1
+		for _, neighbour := range []int{selected - 1, selected + 1} {
+			if neighbour >= 0 && neighbour < len(all) && selectedHeight >= minExpandedRows+2 {
+				selectedHeight -= 2
+			}
+		}
 	}
-	if scroll < maxScroll && len(selectedBlock) > 0 {
-		selectedBlock[len(selectedBlock)-1] = u.t("ui.scroll.more_below")
-	}
+	viewport := layoutPostViewport(len(selectedBlock), selectedHeight, scroll)
 	type block struct {
 		index int
 		start int
 		lines []string
 	}
-	blocks := []block{{index: selected, start: scroll, lines: selectedBlock}}
-	remaining := available - len(selectedBlock) - 1
-	for offset := 1; remaining > 0 && (selected-offset >= 0 || selected+offset < len(all)); offset++ {
-		if selected-offset >= 0 {
-			lines := u.postBlock(all[selected-offset], false, width)
-			start := max(len(lines)-(remaining-1), 0)
-			blocks = append([]block{{index: selected - offset, start: start, lines: lines[start:]}}, blocks...)
-			remaining -= len(lines) - start + 1
-		}
-		if remaining <= 0 {
-			break
-		}
-		if selected+offset < len(all) {
-			lines := u.postBlock(all[selected+offset], false, width)
-			if len(lines)+1 > remaining {
-				lines = lines[:max(remaining-1, 0)]
+	blocks := []block{{index: selected, start: viewport.start, lines: selectedBlock[viewport.start:viewport.end]}}
+	remaining := available - selectedHeight
+	for offset := 1; remaining >= 2 && (selected-offset >= 0 || selected+offset < len(all)); offset++ {
+		for _, neighbour := range []int{selected - offset, selected + offset} {
+			if neighbour < 0 || neighbour >= len(all) || remaining < 2 {
+				continue
 			}
-			blocks = append(blocks, block{index: selected + offset, lines: lines})
+			lines := u.postBlock(all[neighbour], false, width)
+			lines = lines[:min(len(lines), remaining-1, previewHeight)]
+			item := block{index: neighbour, lines: lines}
+			if neighbour < selected {
+				blocks = slices.Insert(blocks, 0, item)
+			} else {
+				blocks = append(blocks, item)
+			}
 			remaining -= len(lines) + 1
 		}
 	}
 	var out []string
 	var rows []topicPostRow
 	for index, item := range blocks {
+		if item.index == selected && viewport.above {
+			out = append(out, u.t("ui.scroll.more_above"))
+			rows = append(rows, topicPostRow{postIndex: selected})
+		}
 		out = append(out, item.lines...)
 		for row, line := range item.lines {
 			lineIndex := item.start + row
 			layout := topicPostRow{postIndex: item.index, header: lineIndex == 0}
-			// The post header and Image label precede the preview. Scroll
-			// indicators replace the edge rows, so those cells are not images.
-			if item.index == selected && lineIndex >= 2 && lineIndex <= previewLines &&
-				!(row == 0 && scroll > 0) &&
-				!(row == len(item.lines)-1 && scroll < maxScroll) {
+			// The post header and Image label precede the preview.
+			if item.index == selected && lineIndex >= 2 && lineIndex <= previewLines {
 				layout.imageWidth = min(visibleWidth(line), width)
 			}
 			rows = append(rows, layout)
+		}
+		if item.index == selected && viewport.below {
+			out = append(out, u.t("ui.scroll.more_below"))
+			rows = append(rows, topicPostRow{postIndex: selected})
 		}
 		if index != len(blocks)-1 {
 			out = append(out, u.style.Text(strings.Repeat("─", width), roleSeparator))
 			rows = append(rows, topicPostRow{postIndex: -1})
 		}
 	}
-	return out, rows
+	return out, rows, viewport
 }
 
 func (u *UI) postBlock(post discourse.JSON, expanded bool, width int) []string {
@@ -364,6 +408,7 @@ func (u *UI) postBlock(post discourse.JSON, expanded bool, width int) []string {
 func (u *UI) postBlockWithPreview(post discourse.JSON, expanded bool, width int) ([]string, int) {
 	bodyWidth := max(width-3, 1)
 	raw := discourse.String(post["raw"])
+	actionPost := isSmallAction(post)
 	var body []string
 	previewLines := 0
 	if expanded {
@@ -373,11 +418,20 @@ func (u *UI) postBlockWithPreview(post discourse.JSON, expanded bool, width int)
 			body = append(body, u.style.Text(u.t("ui.posts.expand_image"), roleListMeta))
 		}
 	}
-	for _, line := range u.postTextLines(post, bodyWidth) {
+	textLines := u.postTextLines(post, bodyWidth)
+	if actionPost && len(textLines) == 1 && strings.TrimSpace(stripANSI(textLines[0])) == "" {
+		textLines = nil
+	}
+	for _, line := range textLines {
 		body = append(body, u.style.Text(line, roleListText))
 	}
-	username := u.style.Text("@"+discourse.String(post["username"]), rolePostUsername)
-	header := headerLine(username, u.likeIndicator(post), width)
+	var header string
+	if actionPost {
+		header = u.smallActionHeader(post, width)
+	} else {
+		username := u.style.Text("@"+discourse.String(post["username"]), rolePostUsername)
+		header = headerLine(username, u.likeIndicator(post), width)
+	}
 	if expanded {
 		header = u.style.Selected(header)
 		return append([]string{header}, body...), previewLines
@@ -428,7 +482,7 @@ func (u *UI) addProgressRegions(y, current, total, width, height int) {
 }
 
 func (u *UI) toggleLike(post discourse.JSON) {
-	if u.options.Anonymous {
+	if u.options.Anonymous || isSmallAction(post) {
 		return
 	}
 	liked := postLiked(post)
@@ -457,6 +511,9 @@ func (u *UI) toggleLike(post discourse.JSON) {
 }
 
 func (u *UI) likeIndicator(post discourse.JSON) string {
+	if isSmallAction(post) {
+		return ""
+	}
 	action := likeAction(post)
 	count := discourse.Int(action["count"])
 	heart := "♡"
