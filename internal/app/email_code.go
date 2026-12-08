@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/merefield/termcourse/internal/discourse"
 	"github.com/merefield/termcourse/internal/i18n"
+	"github.com/merefield/termcourse/internal/ui"
 )
 
 func signInWithEmailCode(client *discourse.Client, in *os.File, out io.Writer, locale, email string) (discourse.JSON, error) {
@@ -18,7 +20,20 @@ func signInWithEmailCode(client *discourse.Client, in *os.File, out io.Writer, l
 	ask := func(label string, echo promptEcho) string { return readPrompt(in, reader, out, label, echo) }
 	authError := func(key string) error { return errors.New(i18n.Tr(locale, "cli.email_login."+key)) }
 	stageError := func(key string, err error) error {
-		return fmt.Errorf("%s: %s", i18n.Tr(locale, "cli.email_login."+key), discourse.AuthErrorSummary(err))
+		detail := discourse.AuthErrorSummary(err)
+		var httpErr *discourse.HTTPError
+		if errors.As(err, &httpErr) {
+			if limit, ok := httpErr.RateLimit(); ok {
+				// Sign-in diagnostics only display parsed timing. The server's
+				// free-form text could include private authentication data.
+				if limit.ServerTimeLeft != "" {
+					limit.ServerTimeLeft = ""
+					limit.TimingProvided = false
+				}
+				detail += "\n" + ui.RateLimitRetryMessage(limit, locale, time.Now())
+			}
+		}
+		return fmt.Errorf("%s: %s", i18n.Tr(locale, "cli.email_login."+key), detail)
 	}
 	if email == "" {
 		email = ask(i18n.Tr(locale, "cli.email_login.address"), promptPlain)
