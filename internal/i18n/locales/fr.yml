@@ -120,6 +120,12 @@ fr:
       made_private: "Converti en message personnel"
       forwarded: "Courriel transféré"
       unknown: "Action sur le sujet"
+      assigned: "Assigné à%{who}"
+      assigned_post: "Post assigné à%{who}"
+      unassigned: "Assignation retirée pour%{who}"
+      unassigned_post: "Assignation du post retirée pour%{who}"
+      reassigned: "Réassigné à%{who}"
+      assignment_updated: "Assignation mise à jour pour%{who}"
     composer:
       variants:
         title: "Titre"

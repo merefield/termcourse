@@ -120,6 +120,12 @@ et:
       made_private: "Muudeti isiklikuks sõnumiks"
       forwarded: "E-kiri edastati"
       unknown: "Teematoiming"
+      assigned: "Määratud:%{who}"
+      assigned_post: "Postitus määratud:%{who}"
+      unassigned: "Määrang eemaldatud:%{who}"
+      unassigned_post: "Postituse määrang eemaldatud:%{who}"
+      reassigned: "Uuesti määratud:%{who}"
+      assignment_updated: "Määrang uuendatud:%{who}"
     composer:
       variants:
         title: "Pealkiri"

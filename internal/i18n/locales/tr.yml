@@ -120,6 +120,12 @@ tr:
       made_private: "Kişisel mesaja dönüştürüldü"
       forwarded: "E-posta iletildi"
       unknown: "Konu işlemi"
+      assigned: "Atanan:%{who}"
+      assigned_post: "Gönderinin atandığı kişi veya grup:%{who}"
+      unassigned: "Ataması kaldırılan:%{who}"
+      unassigned_post: "Gönderi ataması kaldırılan:%{who}"
+      reassigned: "Yeniden atanan:%{who}"
+      assignment_updated: "Ataması güncellenen:%{who}"
     composer:
       variants:
         title: "Başlık"

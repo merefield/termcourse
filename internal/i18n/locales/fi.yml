@@ -120,6 +120,12 @@ fi:
       made_private: "Muunnettiin henkilökohtaiseksi viestiksi"
       forwarded: "Sähköposti välitettiin"
       unknown: "Aiheen toiminto"
+      assigned: "Osoitettu taholle%{who}"
+      assigned_post: "Viesti osoitettu taholle%{who}"
+      unassigned: "Osoitus poistettu taholta%{who}"
+      unassigned_post: "Viestin osoitus poistettu taholta%{who}"
+      reassigned: "Osoitettu uudelleen taholle%{who}"
+      assignment_updated: "Osoitus päivitetty taholle%{who}"
     composer:
       variants:
         title: "Otsikko"

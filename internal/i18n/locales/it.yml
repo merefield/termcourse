@@ -120,6 +120,12 @@ it:
       made_private: "Convertito in messaggio personale"
       forwarded: "Email inoltrata"
       unknown: "Azione sull’argomento"
+      assigned: "Assegnato a%{who}"
+      assigned_post: "Messaggio assegnato a%{who}"
+      unassigned: "Assegnazione rimossa per%{who}"
+      unassigned_post: "Assegnazione del messaggio rimossa per%{who}"
+      reassigned: "Riassegnato a%{who}"
+      assignment_updated: "Assegnazione aggiornata per%{who}"
     composer:
       variants:
         title: "Titolo"

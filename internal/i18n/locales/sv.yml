@@ -120,6 +120,12 @@ sv:
       made_private: "Omvandlades till ett personligt meddelande"
       forwarded: "E-post vidarebefordrades"
       unknown: "Ämnesåtgärd"
+      assigned: "Tilldelades%{who}"
+      assigned_post: "Inlägget tilldelades%{who}"
+      unassigned: "Tilldelningen togs bort för%{who}"
+      unassigned_post: "Inläggets tilldelning togs bort för%{who}"
+      reassigned: "Tilldelades på nytt till%{who}"
+      assignment_updated: "Tilldelningen uppdaterades för%{who}"
     composer:
       variants:
         title: "Titel"

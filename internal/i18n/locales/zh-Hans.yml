@@ -120,6 +120,12 @@ zh-Hans:
       made_private: "已转换为私信"
       forwarded: "邮件已转发"
       unknown: "话题操作"
+      assigned: "已分配给%{who}"
+      assigned_post: "帖子已分配给%{who}"
+      unassigned: "已取消分配给%{who}"
+      unassigned_post: "已取消将帖子分配给%{who}"
+      reassigned: "已重新分配给%{who}"
+      assignment_updated: "已更新%{who} 的分配"
     composer:
       variants:
         title: "标题"

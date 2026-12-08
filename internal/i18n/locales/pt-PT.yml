@@ -120,6 +120,12 @@ pt-PT:
       made_private: "Convertido em mensagem pessoal"
       forwarded: "Correio eletrónico reencaminhado"
       unknown: "Ação no tópico"
+      assigned: "Atribuído a%{who}"
+      assigned_post: "Publicação atribuída a%{who}"
+      unassigned: "Atribuição removida de%{who}"
+      unassigned_post: "Atribuição da publicação removida de%{who}"
+      reassigned: "Reatribuído a%{who}"
+      assignment_updated: "Atribuição atualizada para%{who}"
     composer:
       variants:
         title: "Título"

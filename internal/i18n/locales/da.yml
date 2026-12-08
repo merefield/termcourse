@@ -120,6 +120,12 @@ da:
       made_private: "Konverteret til en personlig besked"
       forwarded: "E-mail videresendt"
       unknown: "Emnehandling"
+      assigned: "Tildelt%{who}"
+      assigned_post: "Indlægget blev tildelt%{who}"
+      unassigned: "Tildelingen blev fjernet for%{who}"
+      unassigned_post: "Indlæggets tildeling blev fjernet for%{who}"
+      reassigned: "Tildelt igen til%{who}"
+      assignment_updated: "Tildelingen blev opdateret for%{who}"
     composer:
       variants:
         title: "Titel"

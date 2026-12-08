@@ -120,6 +120,12 @@ de:
       made_private: "In eine persönliche Nachricht umgewandelt"
       forwarded: "E-Mail weitergeleitet"
       unknown: "Themenaktion"
+      assigned: "Zugewiesen an%{who}"
+      assigned_post: "Beitrag zugewiesen an%{who}"
+      unassigned: "Zuweisung aufgehoben für%{who}"
+      unassigned_post: "Beitragszuweisung aufgehoben für%{who}"
+      reassigned: "Neu zugewiesen an%{who}"
+      assignment_updated: "Zuweisung aktualisiert für%{who}"
     composer:
       variants:
         title: "Titel"

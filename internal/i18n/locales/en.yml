@@ -120,6 +120,12 @@ en:
       made_private: "Converted to a personal message"
       forwarded: "Email forwarded"
       unknown: "Topic action"
+      assigned: "Assigned%{who}"
+      assigned_post: "Post assigned to%{who}"
+      unassigned: "Unassigned%{who}"
+      unassigned_post: "Post unassigned from%{who}"
+      reassigned: "Reassigned%{who}"
+      assignment_updated: "Assignment updated for%{who}"
     composer:
       variants:
         title: "Title"

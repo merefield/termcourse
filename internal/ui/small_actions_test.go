@@ -19,9 +19,22 @@ func TestSmallActionsRenderCompactHeaders(t *testing.T) {
 		{"closed.disabled", "🔓 Topic reopened"},
 		{"autoclosed.disabled", "🔓 Topic reopened"},
 		{"pinned.enabled", "📌 Topic pinned"},
-		{"invited_group", "+ Invited @staff"},
-		{"plugin_action", "• Topic action"},
-		{"", "• Topic action"},
+		{"pinned.disabled", "📌− Topic unpinned"},
+		{"pinned_globally.disabled", "📌− Topic unpinned globally"},
+		{"banner.disabled", "📌− Topic banner removed"},
+		{"visible.enabled", "👁 Topic listed"},
+		{"visible.disabled", "⊘ Topic unlisted"},
+		{"invited_group", "⊕ Invited @staff"},
+		{"removed_group", "⊖ Removed @staff"},
+		{"autobumped", "👉 Topic automatically bumped"},
+		{"assigned", "👤+ Assigned @staff"},
+		{"assigned_group_to_post", "👥+ Post assigned to @staff"},
+		{"unassigned_group", "👥× Unassigned @staff"},
+		{"unassigned_from_post", "👤× Post unassigned from @staff"},
+		{"reassigned", "👤+ Reassigned @staff"},
+		{"note_change", "✎ Assignment updated for @staff"},
+		{"plugin_action", "! Topic action"},
+		{"", "! Topic action"},
 	} {
 		t.Run(test.code, func(t *testing.T) {
 			post := discourse.JSON{"post_type": 3, "username": "moderator", "action_code": test.code, "action_code_who": "staff"}
@@ -32,6 +45,15 @@ func TestSmallActionsRenderCompactHeaders(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSmallActionNarrowHeaderKeepsLabelVisible(t *testing.T) {
+	u := newLogoTestUI()
+	u.emojiEnabled = true
+	post := discourse.JSON{"post_type": 3, "action_code": "closed.enabled"}
+	if got := stripANSI(u.smallActionHeader(post, 3)); got != "Top" {
+		t.Errorf("narrow closure header = %q, want %q", got, "Top")
 	}
 }
 

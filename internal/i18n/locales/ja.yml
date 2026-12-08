@@ -120,6 +120,12 @@ ja:
       made_private: "個人メッセージに変換"
       forwarded: "メールを転送"
       unknown: "トピックの操作"
+      assigned: "割り当て%{who}"
+      assigned_post: "投稿を割り当て%{who}"
+      unassigned: "割り当てを解除%{who}"
+      unassigned_post: "投稿の割り当てを解除%{who}"
+      reassigned: "再割り当て%{who}"
+      assignment_updated: "割り当てを更新%{who}"
     composer:
       variants:
         title: "タイトル"

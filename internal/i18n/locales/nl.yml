@@ -120,6 +120,12 @@ nl:
       made_private: "Omgezet in een persoonlijk bericht"
       forwarded: "E-mail doorgestuurd"
       unknown: "Onderwerpactie"
+      assigned: "Toegewezen aan%{who}"
+      assigned_post: "Bericht toegewezen aan%{who}"
+      unassigned: "Toewijzing ingetrokken voor%{who}"
+      unassigned_post: "Berichttoewijzing ingetrokken voor%{who}"
+      reassigned: "Opnieuw toegewezen aan%{who}"
+      assignment_updated: "Toewijzing bijgewerkt voor%{who}"
     composer:
       variants:
         title: "Titel"

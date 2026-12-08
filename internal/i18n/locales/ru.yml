@@ -120,6 +120,12 @@ ru:
       made_private: "Преобразовано в личное сообщение"
       forwarded: "Письмо переслано"
       unknown: "Действие с темой"
+      assigned: "Назначено:%{who}"
+      assigned_post: "Сообщение назначено:%{who}"
+      unassigned: "Назначение снято:%{who}"
+      unassigned_post: "Назначение на сообщение снято:%{who}"
+      reassigned: "Переназначено:%{who}"
+      assignment_updated: "Назначение обновлено:%{who}"
     composer:
       variants:
         title: "Заголовок"
