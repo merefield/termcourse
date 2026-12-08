@@ -294,11 +294,34 @@ type csrfAcquisitionError struct {
 }
 
 func (e *csrfAcquisitionError) Error() string {
-	return "CSRF acquisition: JSON: " + AuthErrorSummary(e.jsonErr) + "; HTML: " + AuthErrorSummary(e.htmlErr)
+	message := "CSRF acquisition: JSON: " + AuthErrorSummary(e.jsonErr)
+	if e.htmlErr != nil {
+		message += "; HTML: " + AuthErrorSummary(e.htmlErr)
+	}
+	return message
 }
 
 func (e *csrfAcquisitionError) Unwrap() []error {
+	if e.htmlErr == nil {
+		return []error{e.jsonErr}
+	}
 	return []error{e.jsonErr, e.htmlErr}
+}
+
+// AuthRateLimit finds timing in an authentication error, including either CSRF request.
+func AuthRateLimit(err error) (RateLimitInfo, bool) {
+	var csrfErr *csrfAcquisitionError
+	if errors.As(err, &csrfErr) {
+		if limit, ok := AuthRateLimit(csrfErr.jsonErr); ok {
+			return limit, true
+		}
+		return AuthRateLimit(csrfErr.htmlErr)
+	}
+	var httpErr *HTTPError
+	if errors.As(err, &httpErr) {
+		return httpErr.RateLimit()
+	}
+	return RateLimitInfo{}, false
 }
 
 // authContentType returns only a fixed vocabulary, never a server-provided value.
@@ -412,6 +435,9 @@ func (c *Client) Login(username, password, otp string, otpMethod int) (JSON, err
 	data, err := c.requestJSON(http.MethodPost, "/session.json", payload)
 	var httpErr *HTTPError
 	if errors.As(err, &httpErr) {
+		if httpErr.Status == http.StatusTooManyRequests {
+			return nil, err
+		}
 		var parsed JSON
 		if json.Unmarshal(httpErr.Body, &parsed) != nil || parsed == nil {
 			parsed = JSON{"error": string(httpErr.Body)}
@@ -447,6 +473,10 @@ func (c *Client) EnsureCSRF() (string, error) {
 		c.log("http_auth_csrf_json missing token")
 	} else {
 		c.log("http_auth_csrf_json error=%s", AuthErrorSummary(jsonErr))
+		var httpErr *HTTPError
+		if errors.As(jsonErr, &httpErr) && httpErr.Status == http.StatusTooManyRequests {
+			return "", &csrfAcquisitionError{jsonErr: jsonErr}
+		}
 	}
 
 	token, htmlErr := c.fetchHTMLCSRF()
@@ -469,7 +499,11 @@ func (c *Client) fetchHTMLCSRF() (string, error) {
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return "", newHTTPError(response, nil)
+		var body []byte
+		if response.StatusCode == http.StatusTooManyRequests {
+			body, _ = io.ReadAll(io.LimitReader(response.Body, 1<<20))
+		}
+		return "", newHTTPError(response, body)
 	}
 	const limit = 2 << 20
 	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
