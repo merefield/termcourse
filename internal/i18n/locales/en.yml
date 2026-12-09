@@ -43,6 +43,19 @@ en:
       rejected: "Discourse rejected the sign-in. Check the code or sign in in a browser."
       browser: "Continue sign-in in your browser."
       no_session: "Discourse did not establish a signed-in session."
+    browser_login:
+      stage: "Browser sign-in"
+      help: "Sign in by approving Termcourse in a browser"
+      approve: "Open %{url} in a browser and enter code %{code} to approve Termcourse."
+      https: "Browser sign-in requires HTTPS except on localhost."
+      invalid: "Discourse returned an invalid browser sign-in response."
+      denied: "Browser approval was denied."
+      expired: "The approval code expired. Start browser sign-in again."
+      cancelled: "Browser sign-in cancelled."
+      no_session: "Discourse did not return a signed-in user."
+      unsupported: "This forum does not support browser device sign-in."
+      cache_read: "Could not read the saved browser sign-in key."
+      cache_write: "Could not save the browser sign-in key. You may need to approve Termcourse again next time."
   ui:
     headers:
       topic: "Topic"

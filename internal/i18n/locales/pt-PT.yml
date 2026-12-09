@@ -43,6 +43,19 @@ pt-PT:
       rejected: "O Discourse recusou o início de sessão. Verifique o código ou inicie sessão no navegador."
       browser: "Continue a iniciar sessão no navegador."
       no_session: "O Discourse não estabeleceu uma sessão autenticada."
+    browser_login:
+      stage: "Início de sessão no navegador"
+      help: "Autorize o Termcourse num navegador para iniciar sessão"
+      approve: "Abra %{url} num navegador e introduza o código %{code} para autorizar o Termcourse."
+      https: "O início de sessão no navegador requer HTTPS, exceto em localhost."
+      invalid: "O Discourse devolveu uma resposta de início de sessão inválida."
+      denied: "A autorização no navegador foi recusada."
+      expired: "O código de autorização expirou. Volte a iniciar sessão no navegador."
+      cancelled: "O início de sessão no navegador foi cancelado."
+      no_session: "O Discourse não devolveu um utilizador autenticado."
+      unsupported: "Este fórum não suporta o início de sessão de dispositivos no navegador."
+      cache_read: "Não foi possível ler a chave de início de sessão guardada."
+      cache_write: "Não foi possível guardar a chave. Poderá ser necessário voltar a autorizar o Termcourse."
   ui:
     headers:
       topic: "Tópico"

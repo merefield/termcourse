@@ -43,6 +43,19 @@ it:
       rejected: "Discourse ha rifiutato l’accesso. Controlla il codice o accedi da un browser."
       browser: "Continua l’accesso nel browser."
       no_session: "Discourse non ha aperto una sessione autenticata."
+    browser_login:
+      stage: "Accesso tramite browser"
+      help: "Accedi autorizzando Termcourse in un browser"
+      approve: "Apri %{url} in un browser e inserisci il codice %{code} per autorizzare Termcourse."
+      https: "L’accesso tramite browser richiede HTTPS, tranne su localhost."
+      invalid: "Discourse ha restituito una risposta di accesso non valida."
+      denied: "L’autorizzazione nel browser è stata negata."
+      expired: "Il codice di autorizzazione è scaduto. Avvia di nuovo l’accesso tramite browser."
+      cancelled: "Accesso tramite browser annullato."
+      no_session: "Discourse non ha restituito un utente autenticato."
+      unsupported: "Questo forum non supporta l’accesso dei dispositivi tramite browser."
+      cache_read: "Impossibile leggere la chiave di accesso salvata."
+      cache_write: "Impossibile salvare la chiave di accesso. Potrebbe essere necessario autorizzare di nuovo Termcourse."
   ui:
     headers:
       topic: "Argomento"

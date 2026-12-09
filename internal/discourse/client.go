@@ -131,6 +131,8 @@ type Client struct {
 	BaseURL     string
 	APIKey      string
 	APIUsername string
+	userAPI     UserAPICredential
+	userOrigin  string
 
 	client     *http.Client
 	ipv4Client *http.Client
@@ -643,7 +645,11 @@ func (c *Client) getJSON(path string, values url.Values) (JSON, error) {
 }
 
 func (c *Client) requestJSON(method, path string, payload JSON) (JSON, error) {
-	response, err := c.perform(method, path, payload)
+	return c.requestJSONContext(context.Background(), method, path, payload)
+}
+
+func (c *Client) requestJSONContext(ctx context.Context, method, path string, payload JSON) (JSON, error) {
+	response, err := c.performRequest(ctx, method, path, payload, "application/json")
 	if err != nil {
 		return nil, err
 	}
@@ -670,10 +676,15 @@ func (c *Client) perform(method, path string, payload JSON) (*http.Response, err
 }
 
 func (c *Client) performWithAccept(method, path string, payload JSON, accept string) (*http.Response, error) {
+	return c.performRequest(context.Background(), method, path, payload, accept)
+}
+
+func (c *Client) performRequest(ctx context.Context, method, path string, payload JSON, accept string) (*http.Response, error) {
 	emailCodePost := method == http.MethodPost && (path == emailLoginRequestPath || path == emailLoginVerifyPath)
+	devicePost := method == http.MethodPost && (path == deviceRequestPath || path == devicePollPath)
 	authRequest := path == "/session/csrf.json" || path == "/session.json" ||
 		path == "/session/current.json" || (path == "/" && accept == "text/html") ||
-		path == emailLoginChallengePath || emailCodePost
+		path == emailLoginChallengePath || emailCodePost || devicePost
 	target, err := c.resolve(path)
 	if err != nil {
 		return nil, err
@@ -687,8 +698,8 @@ func (c *Client) performWithAccept(method, path string, payload JSON, accept str
 	}
 	var lastErr error
 	attempts := 3
-	if emailCodePost {
-		// The request can send an email or consume a code even if the response is lost.
+	if emailCodePost || devicePost {
+		// An auth POST can send a code, allocate a grant, or consume a result.
 		attempts = 1
 	}
 	for attempt := 0; attempt < attempts; attempt++ {
@@ -696,7 +707,7 @@ func (c *Client) performWithAccept(method, path string, payload JSON, accept str
 		if body != nil {
 			reader = bytes.NewReader(body)
 		}
-		request, reqErr := http.NewRequest(method, target, reader)
+		request, reqErr := http.NewRequestWithContext(ctx, method, target, reader)
 		if reqErr != nil {
 			return nil, reqErr
 		}
@@ -708,6 +719,10 @@ func (c *Client) performWithAccept(method, path string, payload JSON, accept str
 		}
 		if strings.TrimSpace(c.APIUsername) != "" {
 			request.Header.Set("Api-Username", c.APIUsername)
+		}
+		if c.userAPI.Key != "" && webOrigin(request.URL) == c.userOrigin {
+			request.Header.Set("User-Api-Key", c.userAPI.Key)
+			request.Header.Set("User-Api-Client-Id", c.userAPI.ClientID)
 		}
 		c.mu.Lock()
 		csrf, ipv4 := c.csrf, c.preferIPv4

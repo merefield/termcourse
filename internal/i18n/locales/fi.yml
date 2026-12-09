@@ -43,6 +43,19 @@ fi:
       rejected: "Discourse hylkäsi kirjautumisen. Tarkista koodi tai kirjaudu selaimessa."
       browser: "Jatka kirjautumista selaimessa."
       no_session: "Discourse ei luonut kirjautumisistuntoa."
+    browser_login:
+      stage: "Kirjautuminen selaimella"
+      help: "Kirjaudu hyväksymällä Termcourse selaimessa"
+      approve: "Avaa %{url} selaimessa ja hyväksy Termcourse antamalla koodi %{code}."
+      https: "Kirjautuminen selaimella edellyttää HTTPS:ää muualla kuin localhostissa."
+      invalid: "Discourse palautti virheellisen kirjautumisvastauksen."
+      denied: "Hyväksyntä selaimessa evättiin."
+      expired: "Hyväksyntäkoodi vanheni. Aloita kirjautuminen selaimella uudelleen."
+      cancelled: "Kirjautuminen selaimella peruttiin."
+      no_session: "Discourse ei palauttanut kirjautunutta käyttäjää."
+      unsupported: "Tämä foorumi ei tue laitteen kirjautumista selaimella."
+      cache_read: "Tallennettua kirjautumisavainta ei voitu lukea."
+      cache_write: "Kirjautumisavainta ei voitu tallentaa. Saatat joutua hyväksymään Termcoursen uudelleen."
   ui:
     headers:
       topic: "Aihe"
