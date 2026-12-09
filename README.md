@@ -163,17 +163,17 @@ Use `email_env` with an environment variable name to look up a forum’s address
 
 ### Sign in through a browser
 
-Use browser sign-in on forums that offer Discourse device approval, including forums that send you to an external sign-in provider. For the Sailfish OS Forum, run
+Use browser sign-in on forums that offer Discourse device approval, including forums that use an external sign-in provider. Replace `forum.example` with your forum’s hostname.
 
 ```sh
-termcourse --browser-login forum.sailfishos.org
+termcourse --browser-login forum.example
 ```
 
 1. Open the URL printed by Termcourse on your phone or computer. You can do this while Termcourse runs over SSH on a headless server.
-2. Sign in as usual. On the Sailfish OS Forum, use your Jolla Account.
+2. Sign in using the forum’s usual browser login.
 3. Enter the code shown in the terminal and approve Termcourse on the forum page. Leave the terminal running while you approve the request.
 
-Termcourse saves the forum-issued User API Key in its per-user configuration directory. Run the same command again to reuse it. A plain `termcourse forum.sailfishos.org` also reuses it when you have no other credentials or sign-in method configured. If the key expires or is revoked, repeat the approval. You can revoke Termcourse’s access from **Preferences → Apps** on the forum.
+Termcourse saves the forum-issued User API Key in its per-user configuration directory. Run the same command again to reuse it. A plain `termcourse forum.example` also reuses it when you have no other credentials or sign-in method configured. If the key expires or is revoked, repeat the approval. You can revoke Termcourse’s access from **Preferences → Apps** on the forum.
 
 The forum controls who can authorize an app and what permissions it can grant. Browser sign-in requests permission to make read and write requests and to verify your signed-in account. It uses the forum’s HTTP API features. If the forum cannot grant the key, anonymous mode is available for reading public topics.
 
@@ -181,7 +181,7 @@ To select browser sign-in for a forum in `credentials.yml`, use
 
 ```yaml
 sites:
-  forum.sailfishos.org:
+  forum.example:
     auth: browser
 ```
 
