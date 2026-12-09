@@ -43,6 +43,19 @@ nb:
       rejected: "Discourse avviste innloggingen. Kontroller koden eller logg inn i en nettleser."
       browser: "Fortsett innloggingen i nettleseren."
       no_session: "Discourse opprettet ingen innlogget økt."
+    browser_login:
+      stage: "Innlogging via nettleser"
+      help: "Logg inn ved å godkjenne Termcourse i en nettleser"
+      approve: "Åpne %{url} i en nettleser og skriv inn koden %{code} for å godkjenne Termcourse."
+      https: "Innlogging via nettleser krever HTTPS, unntatt på localhost."
+      invalid: "Discourse returnerte et ugyldig svar på innloggingen."
+      denied: "Godkjenningen i nettleseren ble avslått."
+      expired: "Godkjenningskoden er utløpt. Start nettleserinnlogging på nytt."
+      cancelled: "Innlogging via nettleser ble avbrutt."
+      no_session: "Discourse returnerte ingen innlogget bruker."
+      unsupported: "Dette forumet støtter ikke enhetsinnlogging via nettleser."
+      cache_read: "Kunne ikke lese den lagrede innloggingsnøkkelen."
+      cache_write: "Kunne ikke lagre innloggingsnøkkelen. Du må kanskje godkjenne Termcourse på nytt neste gang."
   ui:
     headers:
       topic: "Emne"

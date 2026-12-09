@@ -43,6 +43,19 @@ da:
       rejected: "Discourse afviste loginforsøget. Kontrollér koden, eller log ind i en browser."
       browser: "Fortsæt med at logge ind i din browser."
       no_session: "Discourse oprettede ingen godkendt session."
+    browser_login:
+      stage: "Login via browser"
+      help: "Log ind ved at godkende Termcourse i en browser"
+      approve: "Åbn %{url} i en browser, og indtast koden %{code} for at godkende Termcourse."
+      https: "Login via browser kræver HTTPS, undtagen på localhost."
+      invalid: "Discourse returnerede et ugyldigt svar på login."
+      denied: "Godkendelsen i browseren blev afvist."
+      expired: "Godkendelseskoden er udløbet. Start login via browser igen."
+      cancelled: "Login via browser blev annulleret."
+      no_session: "Discourse returnerede ingen bruger, der er logget ind."
+      unsupported: "Dette forum understøtter ikke enhedslogin via browser."
+      cache_read: "Den gemte loginnøgle kunne ikke læses."
+      cache_write: "Loginnøglen kunne ikke gemmes. Du skal muligvis godkende Termcourse igen næste gang."
   ui:
     headers:
       topic: "Emne"

@@ -43,6 +43,19 @@ et:
       rejected: "Discourse lükkas sisselogimise tagasi. Kontrolli koodi või logi sisse brauseris."
       browser: "Jätka sisselogimist brauseris."
       no_session: "Discourse ei loonud sisselogitud seanssi."
+    browser_login:
+      stage: "Brauseris sisselogimine"
+      help: "Logi sisse, lubades Termcourse’i brauseris"
+      approve: "Termcourse’i lubamiseks ava brauseris %{url} ja sisesta kood %{code}."
+      https: "Brauseris sisselogimine nõuab HTTPS-i, välja arvatud localhostis."
+      invalid: "Discourse tagastas vigase sisselogimisvastuse."
+      denied: "Brauseris luba ei antud."
+      expired: "Loakood aegus. Alusta brauseris sisselogimist uuesti."
+      cancelled: "Brauseris sisselogimine tühistati."
+      no_session: "Discourse ei tagastanud sisselogitud kasutajat."
+      unsupported: "See foorum ei toeta seadme kaudu brauseris sisselogimist."
+      cache_read: "Salvestatud sisselogimisvõtit ei õnnestunud lugeda."
+      cache_write: "Sisselogimisvõtit ei õnnestunud salvestada. Järgmisel korral võib olla vaja anda Termcourse’ile uuesti luba."
   ui:
     headers:
       topic: "Teema"

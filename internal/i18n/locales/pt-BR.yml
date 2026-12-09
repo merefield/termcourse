@@ -43,6 +43,19 @@ pt-BR:
       rejected: "O Discourse recusou o login. Confira o código ou entre pelo navegador."
       browser: "Continue o login no navegador."
       no_session: "O Discourse não iniciou uma sessão autenticada."
+    browser_login:
+      stage: "Login pelo navegador"
+      help: "Autorize o Termcourse em um navegador para entrar"
+      approve: "Abra %{url} em um navegador e digite o código %{code} para autorizar o Termcourse."
+      https: "O login pelo navegador exige HTTPS, exceto em localhost."
+      invalid: "O Discourse retornou uma resposta de login inválida."
+      denied: "A autorização no navegador foi negada."
+      expired: "O código de autorização expirou. Inicie o login pelo navegador novamente."
+      cancelled: "Login pelo navegador cancelado."
+      no_session: "O Discourse não retornou um usuário autenticado."
+      unsupported: "Este fórum não oferece login de dispositivos pelo navegador."
+      cache_read: "Não foi possível ler a chave de login salva."
+      cache_write: "Não foi possível salvar a chave de login. Talvez seja necessário autorizar o Termcourse novamente."
   ui:
     headers:
       topic: "Tópico"

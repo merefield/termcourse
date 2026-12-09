@@ -43,6 +43,19 @@ nl:
       rejected: "Discourse heeft de aanmelding geweigerd. Controleer de code of meld je aan in een browser."
       browser: "Ga verder met aanmelden in je browser."
       no_session: "Discourse heeft geen aangemelde sessie ingesteld."
+    browser_login:
+      stage: "Aanmelden via browser"
+      help: "Meld je aan door Termcourse in een browser goed te keuren"
+      approve: "Open %{url} in een browser en voer code %{code} in om Termcourse goed te keuren."
+      https: "Aanmelden via de browser vereist HTTPS, behalve op localhost."
+      invalid: "Discourse gaf een ongeldig aanmeldantwoord."
+      denied: "Toestemming in de browser is geweigerd."
+      expired: "De goedkeuringscode is verlopen. Start de browseraanmelding opnieuw."
+      cancelled: "Aanmelden via de browser is geannuleerd."
+      no_session: "Discourse gaf geen aangemelde gebruiker terug."
+      unsupported: "Dit forum ondersteunt geen apparaataanmelding via de browser."
+      cache_read: "De opgeslagen aanmeldsleutel kon niet worden gelezen."
+      cache_write: "De aanmeldsleutel kon niet worden opgeslagen. Mogelijk moet je Termcourse de volgende keer opnieuw goedkeuren."
   ui:
     headers:
       topic: "Onderwerp"

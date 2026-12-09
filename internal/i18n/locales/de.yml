@@ -43,6 +43,19 @@ de:
       rejected: "Discourse hat die Anmeldung abgelehnt. Prüfe den Code oder melde dich im Browser an."
       browser: "Setze die Anmeldung im Browser fort."
       no_session: "Discourse hat keine angemeldete Sitzung erstellt."
+    browser_login:
+      stage: "Browser-Anmeldung"
+      help: "Termcourse im Browser zur Anmeldung autorisieren"
+      approve: "Öffne %{url} im Browser und gib den Code %{code} ein, um Termcourse zu autorisieren."
+      https: "Die Browser-Anmeldung erfordert HTTPS, außer auf localhost."
+      invalid: "Discourse hat eine ungültige Antwort auf die Browser-Anmeldung gesendet."
+      denied: "Die Autorisierung im Browser wurde abgelehnt."
+      expired: "Der Autorisierungscode ist abgelaufen. Starte die Browser-Anmeldung erneut."
+      cancelled: "Browser-Anmeldung abgebrochen."
+      no_session: "Discourse hat keinen angemeldeten Benutzer zurückgegeben."
+      unsupported: "Dieses Forum unterstützt keine Geräteanmeldung im Browser."
+      cache_read: "Der gespeicherte Schlüssel für die Browser-Anmeldung konnte nicht gelesen werden."
+      cache_write: "Der Schlüssel für die Browser-Anmeldung konnte nicht gespeichert werden. Möglicherweise musst du Termcourse beim nächsten Mal erneut autorisieren."
   ui:
     headers:
       topic: "Thema"

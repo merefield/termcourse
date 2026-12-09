@@ -43,6 +43,19 @@ tr:
       rejected: "Discourse girişi reddetti. Kodu kontrol edin veya tarayıcıdan giriş yapın."
       browser: "Tarayıcınızda girişe devam edin."
       no_session: "Discourse oturum açamadı."
+    browser_login:
+      stage: "Tarayıcı ile giriş"
+      help: "Tarayıcıda Termcourse'u onaylayarak giriş yapın"
+      approve: "Termcourse'u onaylamak için tarayıcıda %{url} adresini açın ve %{code} kodunu girin."
+      https: "Tarayıcı ile giriş, localhost dışında HTTPS gerektirir."
+      invalid: "Discourse geçersiz bir giriş yanıtı döndürdü."
+      denied: "Tarayıcı onayı reddedildi."
+      expired: "Onay kodunun süresi doldu. Tarayıcı ile girişi yeniden başlatın."
+      cancelled: "Tarayıcı ile giriş iptal edildi."
+      no_session: "Discourse oturum açmış bir kullanıcı döndürmedi."
+      unsupported: "Bu forum tarayıcı ile cihaz girişini desteklemiyor."
+      cache_read: "Kaydedilen giriş anahtarı okunamadı."
+      cache_write: "Giriş anahtarı kaydedilemedi. Sonraki sefer Termcourse'u yeniden onaylamanız gerekebilir."
   ui:
     headers:
       topic: "Konu"

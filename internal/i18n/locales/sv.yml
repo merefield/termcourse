@@ -43,6 +43,19 @@ sv:
       rejected: "Discourse avvisade inloggningen. Kontrollera koden eller logga in i en webbläsare."
       browser: "Fortsätt logga in i webbläsaren."
       no_session: "Discourse startade ingen inloggad session."
+    browser_login:
+      stage: "Inloggning via webbläsare"
+      help: "Logga in genom att godkänna Termcourse i en webbläsare"
+      approve: "Öppna %{url} i en webbläsare och ange koden %{code} för att godkänna Termcourse."
+      https: "Inloggning via webbläsare kräver HTTPS, utom på localhost."
+      invalid: "Discourse skickade ett ogiltigt inloggningssvar."
+      denied: "Godkännandet i webbläsaren nekades."
+      expired: "Godkännandekoden har gått ut. Starta om inloggningen via webbläsaren."
+      cancelled: "Inloggningen via webbläsare avbröts."
+      no_session: "Discourse returnerade ingen inloggad användare."
+      unsupported: "Det här forumet stöder inte enhetsinloggning via webbläsare."
+      cache_read: "Den sparade inloggningsnyckeln kunde inte läsas."
+      cache_write: "Inloggningsnyckeln kunde inte sparas. Du kan behöva godkänna Termcourse igen nästa gång."
   ui:
     headers:
       topic: "Ämne"

@@ -43,6 +43,19 @@ ja:
       rejected: "Discourse がログインを拒否しました。コードを確認するか、ブラウザーでログインしてください。"
       browser: "ブラウザーでログインを続けてください。"
       no_session: "Discourse でログインセッションが確立されませんでした。"
+    browser_login:
+      stage: "ブラウザーでログイン"
+      help: "ブラウザーで Termcourse を承認してログイン"
+      approve: "ブラウザーで %{url} を開き、コード %{code} を入力して Termcourse を承認してください。"
+      https: "ブラウザーでのログインには localhost を除いて HTTPS が必要です。"
+      invalid: "Discourse が無効なログイン応答を返しました。"
+      denied: "ブラウザーでの承認が拒否されました。"
+      expired: "承認コードの有効期限が切れました。ブラウザーでのログインをやり直してください。"
+      cancelled: "ブラウザーでのログインをキャンセルしました。"
+      no_session: "Discourse からログイン済みのユーザーが返されませんでした。"
+      unsupported: "このフォーラムはブラウザーでのデバイスログインに対応していません。"
+      cache_read: "保存したログインキーを読み込めませんでした。"
+      cache_write: "ログインキーを保存できませんでした。次回 Termcourse の再承認が必要になる場合があります。"
   ui:
     headers:
       topic: "トピック"

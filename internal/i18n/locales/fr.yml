@@ -43,6 +43,19 @@ fr:
       rejected: "Discourse a refusé la connexion. Vérifiez le code ou connectez-vous dans un navigateur."
       browser: "Poursuivez la connexion dans votre navigateur."
       no_session: "Discourse n’a pas ouvert de session authentifiée."
+    browser_login:
+      stage: "Connexion par navigateur"
+      help: "Autoriser Termcourse dans un navigateur pour se connecter"
+      approve: "Ouvrez %{url} dans un navigateur et saisissez le code %{code} pour autoriser Termcourse."
+      https: "La connexion par navigateur nécessite HTTPS, sauf sur localhost."
+      invalid: "Discourse a renvoyé une réponse de connexion invalide."
+      denied: "L’autorisation dans le navigateur a été refusée."
+      expired: "Le code d’autorisation a expiré. Relancez la connexion par navigateur."
+      cancelled: "Connexion par navigateur annulée."
+      no_session: "Discourse n’a renvoyé aucun utilisateur connecté."
+      unsupported: "Ce forum ne prend pas en charge la connexion d’appareils par navigateur."
+      cache_read: "Impossible de lire la clé de connexion enregistrée."
+      cache_write: "Impossible d’enregistrer la clé de connexion. Vous devrez peut-être autoriser Termcourse à nouveau."
   ui:
     headers:
       topic: "Sujet"

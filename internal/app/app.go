@@ -25,6 +25,7 @@ type cliOptions struct {
 	help, version       bool
 	anonymous           bool
 	emailCode           bool
+	browserLogin        bool
 }
 
 func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
@@ -101,6 +102,10 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 	haveLoginPair := username != "" && password != ""
 	haveAPIPair := apiKey != "" && apiUsername != ""
 	debug := os.Getenv("TERMCOURSE_HTTP_DEBUG") == "1"
+	if options.browserLogin || (authMode == "" && username == "" && password == "" &&
+		apiKey == "" && apiUsername == "" && hasBrowserCredential(baseURL)) {
+		authMode = "browser"
+	}
 
 	if authMode == "login" && (username == "" || password == "") {
 		username, password = promptMissingLogin(stdin, stdout, locale, username, password)
@@ -165,11 +170,19 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 		}
 	}
 	order := []string{"login", "api"}
-	if authMode == "login" || authMode == "api" || authMode == "email_code" {
+	if authMode == "login" || authMode == "api" || authMode == "email_code" || authMode == "browser" {
 		order = []string{authMode}
 	}
 	for _, method := range order {
 		switch method {
+		case "browser":
+			candidate, currentData, loginErr := signInWithBrowser(baseURL, locale, stdout, stderr, debug)
+			if loginErr != nil {
+				record(i18n.Tr(locale, "cli.browser_login.stage"), loginErr.Error())
+				continue
+			}
+			client, current = candidate, currentData
+			loggedInUsername = discourse.String(discourse.Map(current["current_user"])["username"])
 		case "email_code":
 			candidate, createErr := discourse.NewClient(baseURL, "", "")
 			if createErr != nil {
@@ -215,7 +228,7 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 		}
 	}
 
-	if client == nil && !haveLoginPair && !haveAPIPair && authMode != "api" && authMode != "email_code" {
+	if client == nil && !haveLoginPair && !haveAPIPair && authMode != "api" && authMode != "email_code" && authMode != "browser" {
 		username, password = promptMissingLogin(stdin, stdout, locale, username, password)
 		if username != "" && password != "" {
 			tryLogin("interactive login", "interactive second-factor login", "interactive current-user check")
@@ -227,6 +240,7 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.auth.api"))
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.auth.login"))
 			fmt.Fprintln(stderr, "--email-code", i18n.Tr(locale, "cli.email_login.help"))
+			fmt.Fprintln(stderr, "--browser-login", i18n.Tr(locale, "cli.browser_login.help"))
 		} else {
 			fmt.Fprintln(stderr, i18n.Tr(locale, "cli.errors.login_failed"))
 		}
@@ -275,6 +289,10 @@ func parseArgs(argv []string) (cliOptions, error) {
 		}
 		if arg == "--email-code" {
 			result.emailCode = true
+			continue
+		}
+		if arg == "--browser-login" {
+			result.browserLogin = true
 			continue
 		}
 		if arg == "--version" {
@@ -339,6 +357,7 @@ func printHelp(out io.Writer, locale string) {
 	options := [][2]string{
 		{"-a, --anon, --anonymous", "cli.help.anonymous"},
 		{"--email-code", "cli.email_login.help"}, {"--email ADDRESS", "cli.email_login.email_help"},
+		{"--browser-login", "cli.browser_login.help"},
 		{"--api-key KEY", "cli.help.api_key"}, {"--api-username USER", "cli.help.api_username"},
 		{"--username USER", "cli.help.username"}, {"--password PASS", "cli.help.password"},
 		{"--theme NAME", "cli.help.theme"}, {"--theme-file PATH", "cli.help.theme_file"},
