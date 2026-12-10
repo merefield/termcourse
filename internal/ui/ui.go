@@ -426,21 +426,11 @@ func (u *UI) renderTopicList(topics []discourse.JSON, selected int, filter, peri
 		mode = "category"
 	}
 	contentRow := 0
-	if loading && contentRow < len(boxLines) {
-		boxLines[contentRow] = u.style.Text(u.t("ui.status.loading_more"), roleListMeta)
-		contentRow++
-	}
 	if mode != "compact" && contentRow < len(boxLines) {
 		boxLines[contentRow] = u.topicTableHeader(innerWidth, filter, mode)
 		contentRow++
 	}
-	rows := max(len(boxLines)-contentRow, 0)
-	if rows == 0 {
-		u.drawMainPane(screen, pane, boxLines)
-		u.placeControlsFooter(screen, controls, width, guidance)
-		u.renderer.Render(screen, width, height, "topic-list-"+filter+"-"+period+"-"+mode, -1, -1, false)
-		return
-	}
+	rows := len(boxLines) - contentRow
 	start := max(selected-rows/2, 0)
 	end := min(start+rows, len(topics))
 	for index := start; index < end; index++ {
@@ -452,8 +442,22 @@ func (u *UI) renderTopicList(topics []discourse.JSON, selected int, filter, peri
 		y := pane.y + contentRow + index - start
 		u.addMouseRegion(pane.x, y, pane.width, 1, rowKey(index))
 	}
+	footerStatus := ""
+	if loading {
+		status := u.style.tabActive.Render(" " + u.t("ui.status.loading_more") + " ")
+		nextRow := contentRow + max(end-start, 0)
+		if nextRow < len(boxLines) {
+			boxLines[nextRow] = status
+		} else {
+			footerStatus = status
+		}
+	}
 	u.drawMainPane(screen, pane, boxLines)
-	u.placeControlsFooter(screen, controls, width, guidance)
+	if footerStatus != "" {
+		screen[len(screen)-1] = footerStatus
+	} else {
+		u.placeControlsFooter(screen, controls, width, guidance)
+	}
 	u.renderer.Render(screen, width, height, "topic-list-"+filter+"-"+period+"-"+mode, -1, -1, false)
 }
 
