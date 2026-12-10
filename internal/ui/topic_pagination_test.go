@@ -133,13 +133,18 @@ func TestRapidTopicPagination(t *testing.T) {
 }
 
 func TestTopicPaginationLoadingKeepsRowGeometry(t *testing.T) {
-	for _, width := range []int{88, 125, 149} {
-		t.Run(fmt.Sprint(width), func(t *testing.T) {
-			u := paginationTestUI(nil, width)
+	t.Setenv("TERMCOURSE_COLOR_MODE", "16")
+	for _, size := range []struct {
+		width, height int
+		footer        bool
+	}{{88, 24, false}, {125, 24, false}, {149, 24, false}, {88, 10, true}} {
+		t.Run(fmt.Sprintf("%dx%d", size.width, size.height), func(t *testing.T) {
+			u := paginationTestUI(nil, size.width)
+			u.terminal.state.height.Store(int32(size.height))
 			topics := topicList(paginationTestPage(1, 30, "/latest?page=1"))
 			nextFrame := capturePaneFrames(t, u)
 
-			render := func(loading bool) (string, []mouseRegion) {
+			render := func(topics []discourse.JSON, loading bool) ([]string, []mouseRegion) {
 				u.renderTopicList(topics, 27, "latest", "monthly", loading)
 				var targets []mouseRegion
 				for _, region := range u.mouseRegions {
@@ -147,11 +152,11 @@ func TestTopicPaginationLoadingKeepsRowGeometry(t *testing.T) {
 						targets = append(targets, region)
 					}
 				}
-				return stripANSI(nextFrame()), targets
+				return strings.Split(nextFrame(), "\n"), targets
 			}
 
-			normalFrame, normal := render(false)
-			loadingFrame, loading := render(true)
+			normalFrame, normal := render(topics, false)
+			loadingFrame, loading := render(topics, true)
 			if len(normal) == 0 {
 				t.Fatal("no topic rows rendered")
 			}
@@ -159,19 +164,27 @@ func TestTopicPaginationLoadingKeepsRowGeometry(t *testing.T) {
 				t.Fatalf("loading changed topic row geometry:\nnormal: %v\nloading: %v", normal, loading)
 			}
 
-			normalTitles, loadingTitles := paneBoxRows(normalFrame), paneBoxRows(loadingFrame)
-			if len(normalTitles) != 1 || !slices.Equal(normalTitles, loadingTitles) {
-				t.Fatalf("loading moved the pane border: normal %v, loading %v", normalTitles, loadingTitles)
+			statusRow := normal[len(normal)-1].y1
+			if size.footer {
+				statusRow = size.height - 1
 			}
-			normalLines, loadingLines := strings.Split(normalFrame, "\n"), strings.Split(loadingFrame, "\n")
-			titleRow := loadingTitles[0]
-			label := u.upper(u.t("ui.status.loading_more"))
-			if !strings.Contains(loadingLines[titleRow], label) || strings.Contains(normalLines[titleRow], label) {
-				t.Fatalf("unexpected pane titles: normal %q, loading %q", normalLines[titleRow], loadingLines[titleRow])
+			label := u.t("ui.status.loading_more")
+			highlight := u.style.Text(" "+label+" ", roleLoading)
+			if !strings.Contains(loadingFrame[statusRow], highlight) || strings.Contains(normalFrame[statusRow], label) {
+				t.Fatalf("expected highlighted status at row %d: normal %q, loading %q", statusRow, normalFrame[statusRow], loadingFrame[statusRow])
 			}
-			loadingLines[titleRow] = normalLines[titleRow]
-			if !slices.Equal(normalLines, loadingLines) {
-				t.Fatalf("loading changed content outside the pane title:\nnormal:\n%s\nloading:\n%s", normalFrame, loadingFrame)
+			loadingFrame[statusRow] = normalFrame[statusRow]
+			if !slices.Equal(normalFrame, loadingFrame) {
+				t.Fatal("loading changed the frame outside the status row")
+			}
+
+			loadedFrame, _ := render(topicList(paginationTestPage(1, 60, "")), false)
+			if size.footer {
+				if loadedFrame[statusRow] != normalFrame[statusRow] {
+					t.Fatal("the controls did not return after loading")
+				}
+			} else if !strings.Contains(stripANSI(loadedFrame[statusRow]), "Topic 031") {
+				t.Fatalf("the next topic did not replace the status: %q", loadedFrame[statusRow])
 			}
 		})
 	}

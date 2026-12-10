@@ -406,11 +406,7 @@ func (u *UI) renderTopicList(topics []discourse.JSON, selected int, filter, peri
 	width, height := u.terminal.Size()
 	controls := u.t("ui.controls.topic_list")
 	guidance := u.t("ui.guidance.topic_list")
-	status := ""
-	if loading {
-		status = u.t("ui.status.loading_more")
-	}
-	header := u.navigationHeader(status, primaryTopics, "topics", filter, period, nil, width, height)
+	header := u.navigationHeader("", primaryTopics, "topics", filter, period, nil, width, height)
 	screen, pane := u.mainPane(header, width, height, 1)
 	innerWidth := pane.width
 	boxLines := make([]string, pane.height)
@@ -434,13 +430,7 @@ func (u *UI) renderTopicList(topics []discourse.JSON, selected int, filter, peri
 		boxLines[contentRow] = u.topicTableHeader(innerWidth, filter, mode)
 		contentRow++
 	}
-	rows := max(len(boxLines)-contentRow, 0)
-	if rows == 0 {
-		u.drawMainPane(screen, pane, boxLines)
-		u.placeControlsFooter(screen, controls, width, guidance)
-		u.renderer.Render(screen, width, height, "topic-list-"+filter+"-"+period+"-"+mode, -1, -1, false)
-		return
-	}
+	rows := len(boxLines) - contentRow
 	start := max(selected-rows/2, 0)
 	end := min(start+rows, len(topics))
 	for index := start; index < end; index++ {
@@ -452,8 +442,22 @@ func (u *UI) renderTopicList(topics []discourse.JSON, selected int, filter, peri
 		y := pane.y + contentRow + index - start
 		u.addMouseRegion(pane.x, y, pane.width, 1, rowKey(index))
 	}
+	footerStatus := ""
+	if loading {
+		status := u.style.Text(" "+u.t("ui.status.loading_more")+" ", roleLoading)
+		nextRow := contentRow + max(end-start, 0)
+		if nextRow < len(boxLines) {
+			boxLines[nextRow] = status
+		} else {
+			footerStatus = status
+		}
+	}
 	u.drawMainPane(screen, pane, boxLines)
-	u.placeControlsFooter(screen, controls, width, guidance)
+	if footerStatus != "" {
+		screen[len(screen)-1] = footerStatus
+	} else {
+		u.placeControlsFooter(screen, controls, width, guidance)
+	}
 	u.renderer.Render(screen, width, height, "topic-list-"+filter+"-"+period+"-"+mode, -1, -1, false)
 }
 
