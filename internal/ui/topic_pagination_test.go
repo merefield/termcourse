@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -136,25 +137,41 @@ func TestTopicPaginationLoadingKeepsRowGeometry(t *testing.T) {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			u := paginationTestUI(nil, width)
 			topics := topicList(paginationTestPage(1, 30, "/latest?page=1"))
+			nextFrame := capturePaneFrames(t, u)
 
-			rows := func(loading bool) []mouseRegion {
+			render := func(loading bool) (string, []mouseRegion) {
 				u.renderTopicList(topics, 27, "latest", "monthly", loading)
-				var result []mouseRegion
+				var targets []mouseRegion
 				for _, region := range u.mouseRegions {
 					if _, ok := parseRowKey(region.key); ok {
-						result = append(result, region)
+						targets = append(targets, region)
 					}
 				}
-				return result
+				return stripANSI(nextFrame()), targets
 			}
 
-			normal := rows(false)
-			loading := rows(true)
+			normalFrame, normal := render(false)
+			loadingFrame, loading := render(true)
 			if len(normal) == 0 {
 				t.Fatal("no topic rows rendered")
 			}
 			if !slices.Equal(normal, loading) {
 				t.Fatalf("loading changed topic row geometry:\nnormal: %v\nloading: %v", normal, loading)
+			}
+
+			normalTitles, loadingTitles := paneBoxRows(normalFrame), paneBoxRows(loadingFrame)
+			if len(normalTitles) != 1 || !slices.Equal(normalTitles, loadingTitles) {
+				t.Fatalf("loading moved the pane border: normal %v, loading %v", normalTitles, loadingTitles)
+			}
+			normalLines, loadingLines := strings.Split(normalFrame, "\n"), strings.Split(loadingFrame, "\n")
+			titleRow := loadingTitles[0]
+			label := u.upper(u.t("ui.status.loading_more"))
+			if !strings.Contains(loadingLines[titleRow], label) || strings.Contains(normalLines[titleRow], label) {
+				t.Fatalf("unexpected pane titles: normal %q, loading %q", normalLines[titleRow], loadingLines[titleRow])
+			}
+			loadingLines[titleRow] = normalLines[titleRow]
+			if !slices.Equal(normalLines, loadingLines) {
+				t.Fatalf("loading changed content outside the pane title:\nnormal:\n%s\nloading:\n%s", normalFrame, loadingFrame)
 			}
 		})
 	}

@@ -406,12 +406,11 @@ func (u *UI) renderTopicList(topics []discourse.JSON, selected int, filter, peri
 	width, height := u.terminal.Size()
 	controls := u.t("ui.controls.topic_list")
 	guidance := u.t("ui.guidance.topic_list")
-	header := u.navigationHeader("", primaryTopics, "topics", filter, period, nil, width, height)
-	// Reuse the spacer above the two navigation rails so pagination does not
-	// move the table header or topic rows while the next page is fetched.
-	if loading && len(header) >= 3 {
-		header[len(header)-3] = u.style.Text(u.t("ui.status.loading_more"), roleListMeta)
+	status := ""
+	if loading {
+		status = u.t("ui.status.loading_more")
 	}
+	header := u.navigationHeader(status, primaryTopics, "topics", filter, period, nil, width, height)
 	screen, pane := u.mainPane(header, width, height, 1)
 	innerWidth := pane.width
 	boxLines := make([]string, pane.height)
