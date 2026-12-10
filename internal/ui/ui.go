@@ -444,7 +444,7 @@ func (u *UI) renderTopicList(topics []discourse.JSON, selected int, filter, peri
 	}
 	footerStatus := ""
 	if loading {
-		status := u.style.Text(" "+u.t("ui.status.loading_more")+" ", roleLoading)
+		status := u.style.tabActive.Render(" " + u.t("ui.status.loading_more") + " ")
 		nextRow := contentRow + max(end-start, 0)
 		if nextRow < len(boxLines) {
 			boxLines[nextRow] = status

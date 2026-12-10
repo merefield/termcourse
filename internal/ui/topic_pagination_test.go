@@ -169,9 +169,9 @@ func TestTopicPaginationLoadingKeepsRowGeometry(t *testing.T) {
 				statusRow = size.height - 1
 			}
 			label := u.t("ui.status.loading_more")
-			highlight := u.style.Text(" "+label+" ", roleLoading)
-			if !strings.Contains(loadingFrame[statusRow], highlight) || strings.Contains(normalFrame[statusRow], label) {
-				t.Fatalf("expected highlighted status at row %d: normal %q, loading %q", statusRow, normalFrame[statusRow], loadingFrame[statusRow])
+			badge := u.style.tabActive.Render(" " + label + " ")
+			if !strings.Contains(loadingFrame[statusRow], badge) || strings.Contains(normalFrame[statusRow], label) {
+				t.Fatalf("expected status styled as the active tab at row %d: normal %q, loading %q", statusRow, normalFrame[statusRow], loadingFrame[statusRow])
 			}
 			loadingFrame[statusRow] = normalFrame[statusRow]
 			if !slices.Equal(normalFrame, loadingFrame) {

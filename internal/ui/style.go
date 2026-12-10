@@ -23,7 +23,6 @@ const (
 	rolePostUsername
 	roleListMeta
 	roleAccent
-	roleLoading
 )
 
 type Style struct {
@@ -58,8 +57,7 @@ func NewStyle(value theme.Theme, output io.Writer) *Style {
 		rolePrimary: result.makeStyle(value.Primary, ""), roleSeparator: result.makeStyle(value.Separator, ""),
 		roleListNumber: result.makeStyle(value.ListNumber, ""), roleListText: result.makeStyle(value.ListText, ""),
 		rolePostUsername: result.makeStyle(value.PostUsername, ""), roleListMeta: result.makeStyle(value.ListMeta, ""),
-		roleAccent:  result.makeStyle(value.Accent, ""),
-		roleLoading: result.makeStyle("0", "11").Bold(true),
+		roleAccent: result.makeStyle(value.Accent, ""),
 	}
 	result.body = result.makeStyle(value.Primary, value.Background)
 	inputBackground := profile.Convert(inputTint(value))
