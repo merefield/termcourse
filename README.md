@@ -5,7 +5,7 @@
 [![Go version](https://img.shields.io/github/go-mod/go-version/merefield/termcourse)](go.mod)
 [![License](https://img.shields.io/github/license/merefield/termcourse)](LICENSE)
 
-Termcourse is a Go 1.27.5 terminal UI for browsing and posting to Discourse forums. It replaces the original Ruby implementation while retaining its browsing, posting, realtime, rendering, localization, theming, and image features.
+Termcourse is a terminal client for browsing and posting on Discourse forums.
 
 ## Features
 
