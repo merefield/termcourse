@@ -138,7 +138,7 @@ func (u *UI) notificationsLoop() bool {
 	if u.options.Anonymous {
 		return false
 	}
-	data, err := u.client.Notifications(0, 60, "")
+	data, err := u.client.Notifications(60, "")
 	if err != nil {
 		u.showError(err)
 		return false

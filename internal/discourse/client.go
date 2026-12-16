@@ -215,8 +215,10 @@ func (c *Client) Search(query string) (JSON, error) {
 	return c.getJSON("/search.json", url.Values{"q": {query}})
 }
 
-func (c *Client) Notifications(offset, limit int, filter string) (JSON, error) {
-	values := url.Values{"offset": {strconv.Itoa(offset)}, "limit": {strconv.Itoa(limit)}}
+// Notifications fetches the first page. Follow load_more_notifications for
+// subsequent pages, since Discourse may return a cursor or a legacy offset.
+func (c *Client) Notifications(limit int, filter string) (JSON, error) {
+	values := url.Values{"limit": {strconv.Itoa(limit)}}
 	if filter != "" {
 		values.Set("filter", filter)
 	}

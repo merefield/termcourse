@@ -20,7 +20,7 @@ type Client interface {
 	LatestTopics() (discourse.JSON, error)
 	ListTopics(filter, period, username string, params url.Values) (discourse.JSON, error)
 	Search(query string) (discourse.JSON, error)
-	Notifications(offset, limit int, filter string) (discourse.JSON, error)
+	Notifications(limit int, filter string) (discourse.JSON, error)
 	MarkNotificationRead(id int) (discourse.JSON, error)
 	NotificationTotals() (discourse.JSON, error)
 	Topic(id int, nearPost int) (discourse.JSON, error)
