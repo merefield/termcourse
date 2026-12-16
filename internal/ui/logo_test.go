@@ -209,6 +209,6 @@ func TestLogoPromptNavigationProtectsDrafts(t *testing.T) {
 type logoTestClient struct{ Client }
 
 func (*logoTestClient) Search(string) (discourse.JSON, error) { return discourse.JSON{}, nil }
-func (*logoTestClient) Notifications(int, int, string) (discourse.JSON, error) {
+func (*logoTestClient) Notifications(int, string) (discourse.JSON, error) {
 	return discourse.JSON{}, nil
 }
