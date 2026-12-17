@@ -2,6 +2,7 @@ tr:
   cli:
     usage: "Kullanım: termcourse [seçenekler] <discourse_url>"
     usage_themes: "       termcourse themes [AD] [--theme-file YOL]"
+    usage_update: "       termcourse update [--check]"
     help:
       anonymous: "Oturum açmadan herkese açık konulara göz at (salt okunur)"
       api_key: "Discourse API anahtarı (veya DISCOURSE_API_KEY)"

@@ -14,6 +14,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/yuin/goldmark v1.8.7
 	golang.org/x/image v0.49.0
+	golang.org/x/mod v0.43.0
 	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0

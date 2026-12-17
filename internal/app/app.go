@@ -1,9 +1,11 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/merefield/termcourse/internal/i18n"
 	"github.com/merefield/termcourse/internal/theme"
 	"github.com/merefield/termcourse/internal/ui"
+	"github.com/merefield/termcourse/internal/update"
 )
 
 type cliOptions struct {
@@ -29,6 +32,16 @@ type cliOptions struct {
 }
 
 func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
+	// Updating must not depend on the current forum, credentials, or .env.
+	if len(argv) > 0 && argv[0] == "update" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		if err := update.Run(ctx, argv[1:], termcourse.CurrentVersion(), stdout, stderr); err != nil {
+			fmt.Fprintln(stderr, "termcourse update:", err)
+			return 1
+		}
+		return 0
+	}
 	config.LoadDotEnv(".env")
 	options, err := parseArgs(argv)
 	locale := i18n.ResolveLocale(options.lang)
@@ -354,6 +367,7 @@ func parseArgs(argv []string) (cliOptions, error) {
 func printHelp(out io.Writer, locale string) {
 	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage"))
 	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage_themes"))
+	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage_update"))
 	options := [][2]string{
 		{"-a, --anon, --anonymous", "cli.help.anonymous"},
 		{"--email-code", "cli.email_login.help"}, {"--email ADDRESS", "cli.email_login.email_help"},

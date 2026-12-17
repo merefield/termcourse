@@ -33,6 +33,26 @@ func TestParseArgsRejectsMissingOptionValues(t *testing.T) {
 	}
 }
 
+func TestUpdateRunsBeforeForumSetup(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("TERMCOURSE_THEME", "missing")
+	if err := os.WriteFile(".env", []byte("TERMCOURSE_UPDATE_TEST=loaded\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		flag string
+		want int
+	}{{"--help", 0}, {"--force", 1}} {
+		var out bytes.Buffer
+		if status := Run([]string{"update", tc.flag}, nil, &out, &out); status != tc.want || !strings.Contains(out.String(), "Usage: termcourse update") {
+			t.Fatalf("update %s: %d: %s", tc.flag, status, out.String())
+		}
+	}
+	if os.Getenv("TERMCOURSE_UPDATE_TEST") == "loaded" {
+		t.Fatal("update loaded forum .env")
+	}
+}
+
 func TestVersionFlagNeedsNoURLOrAuthentication(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if status := Run([]string{"--version"}, os.Stdin, &stdout, &stderr); status != 0 {
@@ -121,7 +141,7 @@ func TestHelpSupportsEveryLocaleWithoutAuthentication(t *testing.T) {
 				t.Fatalf("help failed: %s", stderr.String())
 			}
 			help := stdout.String()
-			if !strings.Contains(help, i18n.Tr(locale, "cli.usage")) || strings.Contains(help, "%{") {
+			if !strings.Contains(help, i18n.Tr(locale, "cli.usage")) || !strings.Contains(help, "termcourse update [--check]") || strings.Contains(help, "%{") {
 				t.Fatal("untranslated help or placeholder", help)
 			}
 			for _, code := range i18n.AvailableLocales {

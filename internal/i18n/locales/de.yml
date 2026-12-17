@@ -2,6 +2,7 @@ de:
   cli:
     usage: "Verwendung: termcourse [optionen] <discourse_url>"
     usage_themes: "            termcourse themes [NAME] [--theme-file PFAD]"
+    usage_update: "            termcourse update [--check]"
     help:
       anonymous: "Öffentliche Themen ohne Anmeldung lesen (nur Lesen)"
       api_key: "Discourse-API-Schlüssel (oder DISCOURSE_API_KEY)"

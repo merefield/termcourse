@@ -2,6 +2,7 @@ zh-Hans:
   cli:
     usage: "用法: termcourse [选项] <discourse_url>"
     usage_themes: "       termcourse themes [名称] [--theme-file 路径]"
+    usage_update: "       termcourse update [--check]"
     help:
       anonymous: "无需登录即可浏览公开话题（只读）"
       api_key: "Discourse API 密钥 (或 DISCOURSE_API_KEY)"

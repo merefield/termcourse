@@ -2,6 +2,7 @@ es:
   cli:
     usage: "Uso: termcourse [opciones] <discourse_url>"
     usage_themes: "     termcourse themes [NOMBRE] [--theme-file RUTA]"
+    usage_update: "     termcourse update [--check]"
     help:
       anonymous: "Explorar temas públicos sin iniciar sesión (solo lectura)"
       api_key: "Clave API de Discourse (o DISCOURSE_API_KEY)"

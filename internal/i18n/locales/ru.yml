@@ -2,6 +2,7 @@ ru:
   cli:
     usage: "Использование: termcourse [параметры] <discourse_url>"
     usage_themes: "       termcourse themes [ИМЯ] [--theme-file ПУТЬ]"
+    usage_update: "       termcourse update [--check]"
     help:
       anonymous: "Просмотр публичных тем без входа (только чтение)"
       api_key: "Ключ API Discourse (или DISCOURSE_API_KEY)"

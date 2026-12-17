@@ -19,7 +19,7 @@ builds:
       - -buildvcs=false
       - -trimpath
     ldflags:
-      - -s -w -X github.com/merefield/termcourse.buildVersion={{ .Version }}
+      - -s -w -X github.com/merefield/termcourse.buildVersion={{ .Version }} -X github.com/merefield/termcourse/internal/update.releaseBuild=true
 
 archives:
   - formats: [tar.gz]

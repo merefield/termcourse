@@ -2,6 +2,7 @@ nl:
   cli:
     usage: "Gebruik: termcourse [opties] <discourse_url>"
     usage_themes: "       termcourse themes [NAAM] [--theme-file PAD]"
+    usage_update: "       termcourse update [--check]"
     help:
       anonymous: "Blader door openbare topics zonder inloggen (alleen-lezen)"
       api_key: "Discourse API-sleutel (of DISCOURSE_API_KEY)"
