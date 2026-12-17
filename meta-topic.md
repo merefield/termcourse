@@ -50,7 +50,7 @@ termcourse your.discourse.host
 
 Termcourse prompts for a username and password when credentials have not already been configured. Password input is hidden.
 
-Use `termcourse --version` to show the installed semantic version; the same version appears in the wide terminal masthead.
+Use `termcourse --version` to see the installed version. From v0.10.0 onwards, `termcourse update --check` checks for a newer stable release and `termcourse update` installs it. Users of older versions should repeat their original install once. [Update guide](https://github.com/merefield/termcourse#update-an-existing-installation)
 
 For a user-local installation that does not require `sudo`:
 
@@ -68,7 +68,7 @@ Invoke-WebRequest https://raw.githubusercontent.com/merefield/termcourse/master/
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install-release.ps1
 ```
 
-It installs to `%LOCALAPPDATA%\Programs\termcourse\bin` by default and performs the same checksum and version verification. The installers can also pin a release with `--version` or `-Version`. Go 1.26.6 or newer is only required when installing from source.
+It installs to `%LOCALAPPDATA%\Programs\termcourse\bin` by default and performs the same checksum and version verification. The installers can also pin a release with `--version` or `-Version`. Only source builds require the [Go version specified in go.mod](https://github.com/merefield/termcourse/blob/master/go.mod).
 
 To build a local executable from a checkout instead:
 
