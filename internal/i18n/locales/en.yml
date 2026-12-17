@@ -2,6 +2,7 @@ en:
   cli:
     usage: "Usage: termcourse [options] <discourse_url>"
     usage_themes: "       termcourse themes [NAME] [--theme-file PATH]"
+    usage_update: "       termcourse update [--check]"
     help:
       anonymous: "Browse public topics without signing in (read-only)"
       api_key: "Discourse API key (or DISCOURSE_API_KEY)"

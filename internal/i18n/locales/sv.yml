@@ -2,6 +2,7 @@ sv:
   cli:
     usage: "Användning: termcourse [alternativ] <discourse_url>"
     usage_themes: "       termcourse themes [NAMN] [--theme-file SÖKVÄG]"
+    usage_update: "       termcourse update [--check]"
     help:
       anonymous: "Bläddra bland offentliga ämnen utan inloggning (endast läsning)"
       api_key: "Discourse API-nyckel (eller DISCOURSE_API_KEY)"

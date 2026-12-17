@@ -1,9 +1,11 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/merefield/termcourse/internal/i18n"
 	"github.com/merefield/termcourse/internal/theme"
 	"github.com/merefield/termcourse/internal/ui"
+	"github.com/merefield/termcourse/internal/update"
 )
 
 type cliOptions struct {
@@ -29,8 +32,24 @@ type cliOptions struct {
 }
 
 func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
-	config.LoadDotEnv(".env")
+	// Updating must not depend on the current forum, credentials, or .env.
+	if len(argv) > 0 && argv[0] == "update" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		if err := update.Run(ctx, argv[1:], termcourse.CurrentVersion(), stdout, stderr); err != nil {
+			fmt.Fprintln(stderr, "termcourse update:", err)
+			return 1
+		}
+		return 0
+	}
 	options, err := parseArgs(argv)
+	// The installer probes the staged binary with --version. Don't read
+	// a project's .env for that probe either.
+	if err == nil && options.version && !options.help {
+		fmt.Fprintf(stdout, "termcourse %s\n", termcourse.CurrentVersion())
+		return 0
+	}
+	config.LoadDotEnv(".env")
 	locale := i18n.ResolveLocale(options.lang)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -39,10 +58,6 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 	}
 	if options.help {
 		printHelp(stdout, locale)
-		return 0
-	}
-	if options.version {
-		fmt.Fprintf(stdout, "termcourse %s\n", termcourse.CurrentVersion())
 		return 0
 	}
 	themeFile := first(options.themeFile, os.Getenv("TERMCOURSE_THEME_FILE"))
@@ -354,6 +369,7 @@ func parseArgs(argv []string) (cliOptions, error) {
 func printHelp(out io.Writer, locale string) {
 	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage"))
 	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage_themes"))
+	fmt.Fprintln(out, i18n.Tr(locale, "cli.usage_update"))
 	options := [][2]string{
 		{"-a, --anon, --anonymous", "cli.help.anonymous"},
 		{"--email-code", "cli.email_login.help"}, {"--email ADDRESS", "cli.email_login.email_help"},

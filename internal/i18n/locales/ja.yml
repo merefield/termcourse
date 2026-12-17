@@ -2,6 +2,7 @@ ja:
   cli:
     usage: "使用方法: termcourse [オプション] <discourse_url>"
     usage_themes: "       termcourse themes [名前] [--theme-file パス]"
+    usage_update: "       termcourse update [--check]"
     help:
       anonymous: "ログインせずに公開トピックを閲覧する（読み取り専用）"
       api_key: "Discourse API キー (または DISCOURSE_API_KEY)"

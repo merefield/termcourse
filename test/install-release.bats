@@ -214,3 +214,43 @@ teardown() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"installation target exists and is a directory"* ]]
 }
+
+@test "self-update refuses a changed target but accepts the original binary" {
+  target="$TEST_ROOT/bin/termcourse"
+  printf 'original\n' > "$target"
+  export TERMCOURSE_UPDATE_SHA256
+  TERMCOURSE_UPDATE_SHA256=$(sha256sum < "$target" | awk '{ print $1 }')
+  printf 'newer installation\n' > "$target"
+
+  run env PATH="$TEST_ROOT/fakebin:$PATH" sh ./install-release.sh --bin-dir "$TEST_ROOT/bin"
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"installation changed while updating"* ]]
+  [ "$(cat "$target")" = "newer installation" ]
+
+  printf 'original\n' > "$target"
+  run env PATH="$TEST_ROOT/fakebin:$PATH" sh ./install-release.sh --bin-dir "$TEST_ROOT/bin"
+
+  [ "$status" -eq 0 ]
+  [ "$("$target" --version)" = "termcourse 1.2.3" ]
+}
+
+@test "self-update refuses a target changed while staging" {
+  target="$TEST_ROOT/bin/termcourse"
+  printf 'original\n' > "$target"
+  export TERMCOURSE_UPDATE_SHA256
+  TERMCOURSE_UPDATE_SHA256=$(sha256sum < "$target" | awk '{ print $1 }')
+  cat > "$TEST_ROOT/fakebin/install" <<'EOF'
+#!/bin/sh
+/usr/bin/install "$@" || exit $?
+printf 'newer installation\n' > "$TEST_ROOT/bin/termcourse"
+EOF
+  chmod +x "$TEST_ROOT/fakebin/install"
+
+  run env PATH="$TEST_ROOT/fakebin:$PATH" sh ./install-release.sh --bin-dir "$TEST_ROOT/bin"
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"installation changed while updating"* ]]
+  [ "$(cat "$target")" = "newer installation" ]
+  [ "$(find "$TEST_ROOT/bin" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ]
+}

@@ -2,6 +2,7 @@ fi:
   cli:
     usage: "Käyttö: termcourse [valinnat] <discourse_url>"
     usage_themes: "       termcourse themes [NIMI] [--theme-file POLKU]"
+    usage_update: "       termcourse update [--check]"
     help:
       anonymous: "Selaa julkisia aiheita kirjautumatta (vain luku)"
       api_key: "Discourse API-avain (tai DISCOURSE_API_KEY)"

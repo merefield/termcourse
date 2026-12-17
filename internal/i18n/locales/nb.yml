@@ -2,6 +2,7 @@ nb:
   cli:
     usage: "Bruk: termcourse [alternativer] <discourse_url>"
     usage_themes: "       termcourse themes [NAVN] [--theme-file STI]"
+    usage_update: "       termcourse update [--check]"
     help:
       anonymous: "Bla i offentlige emner uten innlogging (skrivebeskyttet)"
       api_key: "Discourse API-nøkkel (eller DISCOURSE_API_KEY)"

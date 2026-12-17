@@ -204,6 +204,23 @@ A local `.env` is loaded automatically. CLI credentials override host credential
 
 For contributors, `make check` runs formatting validation, vet, race-enabled Go tests, installer integration tests, and a local build.
 
+## Update an existing installation
+
+**On v0.9.4 or earlier?** Repeat your [original installation method](#install-and-run) once to get the update command.
+
+Run these commands from your shell:
+
+```sh
+termcourse update --check   # compare against the latest stable GitHub release
+termcourse update           # install it if newer
+```
+
+No forum address, credentials or running session are needed. Updates are opt-in: there is no check at startup. `--check` does not download an archive or change anything.
+
+The updater follows symlinks and keeps the executable’s name and location. Release binaries use their bundled installer and verify the archive’s SHA-256 checksum and the new binary’s version before replacement. The usual installer prerequisites apply, including a possible `sudo` prompt for protected Unix directories. On Windows the installer runs in a separate PowerShell process. Tagged `go install` builds use your Go toolchain to stage and verify the selected version instead. Restart any open Termcourse sessions to use the update.
+
+For a checkout build, update the checkout and rebuild. Use your package manager for managed installations. The updater leaves local builds and recognised package-manager paths alone and never downgrades.
+
 ## Releases and versioning
 
 [`VERSION`](VERSION) is the maintained release-version source of truth. Go embeds it for local builds, tagged module installs can report their module version, and GoReleaser injects the validated tag into release binaries. `termcourse --version` and the wide masthead subtitle use the same resolved build version. Untagged development builds append their embedded commit and dirty state to the maintained version.

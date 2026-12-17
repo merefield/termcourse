@@ -177,7 +177,12 @@ jobs:
         if: runner.os == 'Linux'
         run: bats test
 
-      - name: Test Windows release installer
+      - name: Test Windows release installer (PowerShell 7)
         if: runner.os == 'Windows'
         shell: pwsh
+        run: ./test/install-release.ps1
+
+      - name: Test Windows release installer (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
         run: ./test/install-release.ps1

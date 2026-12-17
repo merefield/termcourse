@@ -21,6 +21,29 @@ function Get-Setting {
 
 function Fail { param([string]$Message) throw "termcourse installer: $Message" }
 
+function Resolve-ReleaseArchitecture {
+    param(
+        [string]$OSArchitecture,
+        [string]$NativeArchitecture,
+        [string]$ProcessArchitecture
+    )
+
+    # Prefer the OS, not the shell architecture. WOW64 exposes the native
+    # architecture separately when a 32-bit shell runs on 64-bit Windows.
+    $architecture = $OSArchitecture
+    if ([string]::IsNullOrWhiteSpace($architecture)) {
+        $architecture = $NativeArchitecture
+    }
+    if ([string]::IsNullOrWhiteSpace($architecture)) {
+        $architecture = $ProcessArchitecture
+    }
+    switch ($architecture) {
+        { $_ -in @("X64", "AMD64") } { return "amd64" }
+        "ARM64" { return "arm64" }
+        default { Fail "unsupported or undetermined architecture: $architecture" }
+    }
+}
+
 $Version = Get-Setting $Version "TERMCOURSE_VERSION" "latest"
 $Repository = Get-Setting $Repository "TERMCOURSE_REPOSITORY" "merefield/termcourse"
 $GitHubUrl = (Get-Setting $GitHubUrl "TERMCOURSE_GITHUB_URL" "https://github.com").TrimEnd("/")
@@ -36,11 +59,16 @@ if ($Repository -notmatch '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$') { Fail "TERMCOURS
 if ((Test-Path -LiteralPath $BinDir) -and -not (Test-Path -LiteralPath $BinDir -PathType Container)) { Fail "TERMCOURSE_BIN_DIR exists and is not a directory: $BinDir" }
 if ($Version -ne "latest" -and $Version -cnotmatch $semanticTagPattern) { Fail "invalid semantic release tag: $Version" }
 
-switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
-    "X64" { $releaseArch = "amd64" }
-    "Arm64" { $releaseArch = "arm64" }
-    default { Fail "unsupported architecture" }
+$osArchitecture = ""
+try {
+    $osArchitecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+} catch {
+    # Some Windows PowerShell 5.1/.NET Framework environments do not expose
+    # this property (or its type). Use Windows' architecture variables instead.
 }
+$releaseArch = Resolve-ReleaseArchitecture $osArchitecture `
+    ([Environment]::GetEnvironmentVariable("PROCESSOR_ARCHITEW6432")) `
+    ([Environment]::GetEnvironmentVariable("PROCESSOR_ARCHITECTURE"))
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "termcourse-release-installer" }
