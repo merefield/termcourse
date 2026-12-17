@@ -48,8 +48,12 @@ func TestUpdateRunsBeforeForumSetup(t *testing.T) {
 			t.Fatalf("update %s: %d: %s", tc.flag, status, out.String())
 		}
 	}
+	var probe bytes.Buffer
+	if status := Run([]string{"--version"}, nil, &probe, &probe); status != 0 {
+		t.Fatalf("version probe: %d: %s", status, probe.String())
+	}
 	if os.Getenv("TERMCOURSE_UPDATE_TEST") == "loaded" {
-		t.Fatal("update loaded forum .env")
+		t.Fatal("update or version probe loaded forum .env")
 	}
 }
 

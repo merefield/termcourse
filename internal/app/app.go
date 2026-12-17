@@ -42,8 +42,14 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	config.LoadDotEnv(".env")
 	options, err := parseArgs(argv)
+	// The installer probes the staged binary with --version. Don't read
+	// a project's .env for that probe either.
+	if err == nil && options.version && !options.help {
+		fmt.Fprintf(stdout, "termcourse %s\n", termcourse.CurrentVersion())
+		return 0
+	}
+	config.LoadDotEnv(".env")
 	locale := i18n.ResolveLocale(options.lang)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -52,10 +58,6 @@ func Run(argv []string, stdin *os.File, stdout, stderr io.Writer) int {
 	}
 	if options.help {
 		printHelp(stdout, locale)
-		return 0
-	}
-	if options.version {
-		fmt.Fprintf(stdout, "termcourse %s\n", termcourse.CurrentVersion())
 		return 0
 	}
 	themeFile := first(options.themeFile, os.Getenv("TERMCOURSE_THEME_FILE"))

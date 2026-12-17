@@ -4,6 +4,7 @@ package update
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -130,16 +131,14 @@ func transientGoExecutable(path string) bool {
 	if cache, err := os.UserCacheDir(); err == nil && pathWithin(path, filepath.Join(cache, "go-build")) {
 		return true
 	}
-	tmp := os.Getenv("GOTMPDIR")
-	if tmp == "" {
-		tmp = os.TempDir()
+	// Settings from 'go env -w' need not be exported to the child, and
+	// os.Executable may resolve a symlink in the cache or temporary root.
+	dir := filepath.Dir(path)
+	if hash, ok := strings.CutSuffix(filepath.Base(dir), "-d"); ok && len(hash) == 64 {
+		_, err := hex.DecodeString(hash)
+		return err == nil
 	}
-	if relative, err := filepath.Rel(tmp, path); err == nil && relative != "." && relative != ".." &&
-		!strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		first, _, _ := strings.Cut(filepath.ToSlash(relative), "/")
-		return strings.HasPrefix(first, "go-build")
-	}
-	return false
+	return filepath.Base(dir) == "exe" && strings.HasPrefix(filepath.Base(filepath.Dir(filepath.Dir(dir))), "go-build")
 }
 
 func pathWithin(path, directory string) bool {

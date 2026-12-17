@@ -142,6 +142,8 @@ func TestUpdateRejectsTransientGoExecutables(t *testing.T) {
 	for _, path := range []string{
 		filepath.Join(cache, "ab", "cached-termcourse"),
 		filepath.Join(os.TempDir(), "go-build123", "b001", "exe", "termcourse"),
+		filepath.Join(t.TempDir(), "custom", "go-build123", "b001", "exe", "termcourse"),
+		filepath.Join(t.TempDir(), "custom", "77", strings.Repeat("7", 64)+"-d", "termcourse"),
 	} {
 		if got := installation(tag, path, build); got != localBuild {
 			t.Errorf("transient executable %q classified as %v", path, got)
