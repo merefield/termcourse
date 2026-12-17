@@ -22,8 +22,59 @@ function Invoke-Installer {
     param([string]$Destination, [string]$RequestedVersion)
     $arguments = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $installer, "-BinDir", $Destination)
     if ($RequestedVersion) { $arguments += @("-Version", $RequestedVersion) }
-    $output = & (Get-Process -Id $PID).Path @arguments 2>&1
-    return @{ Status = $LASTEXITCODE; Output = ($output | Out-String).Trim() }
+    # Windows PowerShell 5.1 treats redirected native stderr as an error record.
+    # Expected installer failures must remain observable rather than terminating this test.
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        $output = & (Get-Process -Id $PID).Path @arguments 2>&1
+        $status = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    return @{ Status = $status; Output = ($output | Out-String).Trim() }
+}
+
+# Load only the architecture helper and its error helper, without running the
+# installer. Exercise missing RuntimeInformation data even on modern .NET.
+$parseTokens = $null
+$parseErrors = $null
+$installerAst = [Management.Automation.Language.Parser]::ParseFile($installer, [ref]$parseTokens, [ref]$parseErrors)
+if ($parseErrors.Count -ne 0) {
+    throw "installer contains PowerShell syntax errors"
+}
+foreach ($name in @("Fail", "Resolve-ReleaseArchitecture")) {
+    $functionAst = $installerAst.Find({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
+    }, $true)
+    if ($null -eq $functionAst) { throw "missing installer function: $name" }
+    . ([scriptblock]::Create($functionAst.Extent.Text))
+}
+foreach ($case in @(
+    @{ OS = "X64"; Native = ""; Process = "AMD64"; Want = "amd64" },
+    @{ OS = "Arm64"; Native = ""; Process = "AMD64"; Want = "arm64" },
+    @{ OS = ""; Native = ""; Process = "AMD64"; Want = "amd64" },
+    @{ OS = ""; Native = ""; Process = "ARM64"; Want = "arm64" },
+    @{ OS = ""; Native = "AMD64"; Process = "x86"; Want = "amd64" },
+    @{ OS = ""; Native = "ARM64"; Process = "x86"; Want = "arm64" },
+    @{ OS = ""; Native = "ARM64"; Process = "AMD64"; Want = "arm64" }
+)) {
+    $actual = Resolve-ReleaseArchitecture $case.OS $case.Native $case.Process
+    if ($actual -ne $case.Want) { throw "architecture mapping failed: $actual, expected $($case.Want)" }
+}
+foreach ($case in @(
+    @{ OS = ""; Native = ""; Process = "" },
+    @{ OS = ""; Native = ""; Process = "x86" },
+    @{ OS = ""; Native = "IA64"; Process = "x86" },
+    @{ OS = "Unknown"; Native = ""; Process = "AMD64" }
+)) {
+    $rejected = $false
+    try { Resolve-ReleaseArchitecture $case.OS $case.Native $case.Process | Out-Null } catch {
+        if ($_.Exception.Message -notmatch 'unsupported or undetermined architecture') { throw }
+        $rejected = $true
+    }
+    if (-not $rejected) { throw "unsupported architecture was accepted" }
 }
 
 try {

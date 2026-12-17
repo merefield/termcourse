@@ -87,7 +87,7 @@ done
 
 if command -v curl >/dev/null 2>&1; then
   download() {
-    curl --fail --silent --show-error --location --retry 3 --output "$2" "$1"
+    curl --disable --fail --silent --show-error --location --retry 3 --output "$2" "$1"
   }
 elif command -v wget >/dev/null 2>&1; then
   download() {
@@ -128,6 +128,28 @@ archive_name=termcourse_${release_version}_${release_os}_${release_arch}.tar.gz
 release_url=${github_url}/${repository}/releases/download/${release_tag}
 archive_path=${tmp_dir}/${archive_name}
 checksums_path=${tmp_dir}/checksums.txt
+target=${bin_dir}/${binary_name}
+
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum < "$1" | awk '{ print $1 }'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 < "$1" | awk '{ print $1 }'
+  else
+    fail "sha256sum or shasum is required to verify the release"
+  fi
+}
+
+# A self-update is for the executable that launched it, not a new copy that
+# another installer may have put there during the download or sudo prompt.
+check_update_target() {
+  [ -n "${TERMCOURSE_UPDATE_SHA256:-}" ] || return 0
+  if [ ! -f "$target" ] || [ -L "$target" ] || [ "$(sha256_file "$target")" != "$TERMCOURSE_UPDATE_SHA256" ]; then
+    return 1
+  fi
+}
+
+target_changed_message="installation changed while updating; check $target before retrying"
 
 printf 'Downloading Termcourse %s for %s/%s...\n' "$release_tag" "$release_os" "$release_arch"
 download "${release_url}/${archive_name}" "$archive_path"
@@ -141,13 +163,7 @@ case "$expected_hash" in
 esac
 [ "${#expected_hash}" -eq 64 ] || fail "invalid SHA-256 checksum for $archive_name"
 
-if command -v sha256sum >/dev/null 2>&1; then
-  actual_hash=$(sha256sum "$archive_path" | awk '{ print $1 }')
-elif command -v shasum >/dev/null 2>&1; then
-  actual_hash=$(shasum -a 256 "$archive_path" | awk '{ print $1 }')
-else
-  fail "sha256sum or shasum is required to verify the release"
-fi
+actual_hash=$(sha256_file "$archive_path")
 
 expected_hash=$(printf '%s' "$expected_hash" | tr 'A-F' 'a-f')
 actual_hash=$(printf '%s' "$actual_hash" | tr 'A-F' 'a-f')
@@ -160,21 +176,25 @@ extract_dir=${tmp_dir}/extract
 mkdir "$extract_dir"
 tar -xzf "$archive_path" -C "$extract_dir" termcourse
 candidate=${extract_dir}/termcourse
-[ -x "$candidate" ] || fail "the downloaded termcourse binary is not executable"
+[ -f "$candidate" ] && [ ! -L "$candidate" ] && [ -x "$candidate" ] || fail "the downloaded termcourse binary is not executable"
 
 version_output=$("$candidate" --version 2>&1) || fail "the downloaded termcourse binary failed its version check"
 [ "$version_output" = "termcourse $release_version" ] ||
   fail "the downloaded binary reported an unexpected version: $version_output"
 
-target=${bin_dir}/${binary_name}
 [ ! -d "$target" ] || fail "installation target exists and is a directory: $target"
+
 if mkdir -p "$bin_dir" 2>/dev/null && [ -w "$bin_dir" ]; then
+  check_update_target || fail "$target_changed_message"
   staged_target=$(mktemp "${bin_dir}/.${binary_name}.XXXXXX") || fail "could not create a staged executable in $bin_dir"
   if ! install -m 0755 "$candidate" "$staged_target"; then
     rm -f "$staged_target"
     fail "could not stage the executable in $bin_dir"
   fi
-  if ! mv -f "$staged_target" "$target"; then
+  if ! check_update_target; then
+    rm -f "$staged_target"
+    fail "$target_changed_message"
+  elif ! mv -f "$staged_target" "$target"; then
     rm -f "$staged_target"
     fail "could not replace $target"
   fi
@@ -182,18 +202,23 @@ else
   command -v sudo >/dev/null 2>&1 || fail "$bin_dir is not writable and sudo is unavailable; set TERMCOURSE_BIN_DIR to a writable directory"
   sudo mkdir -p "$bin_dir"
   [ ! -d "$target" ] || fail "installation target exists and is a directory: $target"
+  check_update_target || fail "$target_changed_message"
   staged_target=$(sudo mktemp "${bin_dir}/.${binary_name}.XXXXXX") || fail "could not create a staged executable in $bin_dir"
   if ! sudo install -m 0755 "$candidate" "$staged_target"; then
     sudo rm -f "$staged_target"
     fail "could not stage the executable in $bin_dir"
   fi
-  if ! sudo mv -f "$staged_target" "$target"; then
+  if ! check_update_target; then
+    sudo rm -f "$staged_target"
+    fail "$target_changed_message"
+  elif ! sudo mv -f "$staged_target" "$target"; then
     sudo rm -f "$staged_target"
     fail "could not replace $target"
   fi
 fi
 
 printf 'Installed %s to %s (%s).\n' "$binary_name" "$target" "$version_output"
+[ -z "${TERMCOURSE_UPDATE_SHA256:-}" ] || exit 0
 case ":${PATH}:" in
   *:"$bin_dir":*) ;;
   *) printf 'Add %s to PATH before invoking %s.\n' "$bin_dir" "$binary_name" ;;
