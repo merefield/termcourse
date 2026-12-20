@@ -1,3 +1,6 @@
+> [!NOTE]
+> We don’t accept pull requests. To report a problem or request a feature, please [open a GitHub issue](https://github.com/merefield/termcourse/issues/new).
+
 # termcourse
 
 [![Latest release](https://img.shields.io/github/v/release/merefield/termcourse?display_name=tag&sort=semver&label=release)](https://github.com/merefield/termcourse/releases/latest)
